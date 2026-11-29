@@ -1,10 +1,4 @@
 version: 2
-# One grouped PR per ecosystem per week. Ungrouped, Dependabot opened ~25 PRs a
-# week, each running the full CI matrix (and E2E on Windows), and a shared
-# pre-existing failure turned every one of them red. One PR per ecosystem keeps
-# coupled packages together (react + react-dom must match exactly; the many
-# @codemirror/* and @ai-sdk/* packages move as a set) without a group per family.
-# Security updates still arrive as their own PRs, outside this schedule.
 updates:
   # ── npm (frontend) ───────────────────────────────────────────────────────────
   - package-ecosystem: "npm"
@@ -12,9 +6,41 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 10
     groups:
-      npm:
+      # Keep the many @codemirror/* and @lezer/* packages in one PR.
+      codemirror:
+        patterns:
+          - "@codemirror/*"
+          - "@lezer/*"
+          - "cm6-graphql"
+      # Tauri JS APIs together.
+      tauri:
+        patterns:
+          - "@tauri-apps/*"
+      # React and its types must move together: react and react-dom validate
+      # that they are the *exact* same version at runtime and throw
+      # "Incompatible React versions" otherwise. Ungrouped, dependabot opened
+      # a react-without-react-dom PR (#17) that could never have gone green.
+      react:
+        patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
+      # AI SDK providers together.
+      ai-sdk:
+        patterns:
+          - "@ai-sdk/*"
+          - "ai"
+      # Editor themes together.
+      codemirror-themes:
+        patterns:
+          - "@uiw/*"
+      # Every other minor/patch bump in one PR. Majors still arrive on their
+      # own so a breaking upgrade can be reviewed by itself.
+      npm-minor-patch:
+        update-types: ["minor", "patch"]
         patterns: ["*"]
 
   # ── Cargo (Rust backend) ─────────────────────────────────────────────────────
@@ -23,9 +49,15 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 5
     groups:
-      cargo:
+      # Tauri crates and plugins move together.
+      tauri:
+        patterns:
+          - "tauri"
+          - "tauri-*"
+      cargo-minor-patch:
+        update-types: ["minor", "patch"]
         patterns: ["*"]
 
   # ── GitHub Actions ───────────────────────────────────────────────────────────
