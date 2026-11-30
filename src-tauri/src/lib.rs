@@ -96,7 +96,7 @@ fn tune_linux_webkit() {
     }
     std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
     eprintln!(
-        "[nexis] NVIDIA driver detected — set WEBKIT_DISABLE_DMABUF_RENDERER=1 \
+        "[nexis] NVIDIA driver detected: set WEBKIT_DISABLE_DMABUF_RENDERER=1 \
          to avoid WebKitGTK render lag (override by exporting it yourself)"
     );
 }
@@ -346,6 +346,7 @@ pub fn run() {
             atlas::atlas_repo_city,
             atlas::atlas_repo_detail,
             atlas::atlas_config_path,
+            atlas::atlas_open_prs,
             benchmark::commands::bench_list_backends,
             benchmark::commands::bench_scan_models,
             benchmark::commands::bench_run,
