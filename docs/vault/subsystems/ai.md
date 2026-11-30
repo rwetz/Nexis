@@ -34,16 +34,18 @@ Per-tool policies (`toolApprovalPolicies` pref, Settings → Agents): `prompt` (
 
 ## Supporting pieces
 
-- `lib/proxyFetch.ts`: turns provider HTTP events into a web `ReadableStream`; `platform/http-stream.ts` owns Tauri's callback channel and the host-scoped `ai_http_stream` invocation
-- `lib/keyring.ts`: API keys in the OS keychain via the host-scoped `platform/secrets.ts` adapter; cross-window change signal is `nexis://ai-keys-changed`
-- `lib/audit.ts`: best-effort typed host append; it must stay non-throwing and must not delay or reorder a tool call
-- `lib/security.ts`: hardened path checks; keeps a **deliberate private basename** (do not consolidate into `lib/path.ts`: pitfall #12 exception)
-- `lib/compact.ts`, `lib/redact.ts`, `lib/sessions.ts`, `lib/slashCommands.ts`, `lib/todos.ts`: compaction, secret redaction, session persistence, slash commands, todo state
-- `lib/nlCommand.ts`: natural-language → command for the terminal's AI command bar (`terminal/components/AiCommandBar.tsx`, opened via the `terminal.aiCommand` shortcut → `nexis:terminal-ai-command` event). Insert-only contract: the parser rejects multi-line/control-char suggestions because the result is written into the PTY input line, where a stray `\r` would self-execute, keep `sanitizeCommand` strict
-- `store/`: five Zustand stores ([[zustand-stores]]); `chatStore.ts` is the big one
-- `components/AiInputBar.tsx`: composer; **never re-add `disabled={c.isBusy}`** (pitfall #5)
-- `components/AiMiniWindow.tsx`: floating chat's empty state is a context-aware launchpad. Its starter tiles only pre-fill the shared composer and focus it; keep that single submit path rather than creating a separate quick-action execution flow.
-- `src/components/ai-elements/context.tsx`: token-cost rows; with AI SDK 7, reasoning lives at `usage.outputTokenDetails.reasoningTokens` and cache reads at `usage.inputTokenDetails.cacheReadTokens`, not the removed flat fields.
+- `lib/proxyFetch.ts` — turns provider HTTP events into a web `ReadableStream`; `platform/http-stream.ts` owns Tauri's callback channel and the host-scoped `ai_http_stream` invocation
+  - **Every provider must be built with a proxy `fetch`** (pitfall #25): `cloudProxyFetch` (exported here, no private networks) for cloud providers, `localProxyFetch` in `agent.ts` (private networks allowed) for local runtimes. The CSP's `connect-src` admits only the updater endpoint and localhost, so the SDK's default webview `fetch` fails with "Failed to fetch" for any provider host. That is how all cloud chat broke from July until 2026-10-15 while local providers kept working. Request bodies other than strings and byte arrays (FormData for Whisper) are serialized by `Response` and sent as raw bytes with that content type.
+- `lib/modelFallback.ts` — `usableModelId`: when the default model's provider has no key, App's live selection switches to the same label through a connected provider, then any keyed provider, then a configured local runtime. The saved `defaultModelId` is never rewritten.
+- `lib/keyring.ts` — API keys in the OS keychain via the host-scoped `platform/secrets.ts` adapter; cross-window change signal is `nexis://ai-keys-changed`
+- `lib/audit.ts` — best-effort typed host append; it must stay non-throwing and must not delay or reorder a tool call
+- `lib/security.ts` — hardened path checks; keeps a **deliberate private basename** (do not consolidate into `lib/path.ts` — pitfall #12 exception)
+- `lib/compact.ts`, `lib/redact.ts`, `lib/sessions.ts`, `lib/slashCommands.ts`, `lib/todos.ts` — compaction, secret redaction, session persistence, slash commands, todo state
+- `lib/nlCommand.ts` — natural-language → command for the terminal's AI command bar (`terminal/components/AiCommandBar.tsx`, opened via the `terminal.aiCommand` shortcut → `nexis:terminal-ai-command` event). Insert-only contract: the parser rejects multi-line/control-char suggestions because the result is written into the PTY input line, where a stray `\r` would self-execute — keep `sanitizeCommand` strict
+- `store/` — five Zustand stores ([[zustand-stores]]); `chatStore.ts` is the big one
+- `components/AiInputBar.tsx` — composer; **never re-add `disabled={c.isBusy}`** (pitfall #5)
+- `components/AiMiniWindow.tsx` — floating chat's empty state is a context-aware launchpad. Its starter tiles only pre-fill the shared composer and focus it; keep that single submit path rather than creating a separate quick-action execution flow.
+- `src/components/ai-elements/context.tsx` — token-cost rows; with AI SDK 7, reasoning lives at `usage.outputTokenDetails.reasoningTokens` and cache reads at `usage.inputTokenDetails.cacheReadTokens`, not the removed flat fields.
 
 ## The window and its tools
 
