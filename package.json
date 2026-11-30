@@ -137,7 +137,7 @@
     "@wdio/mocha-framework": "^10.2.0",
     "@wdio/spec-reporter": "^10.2.0",
     "@wdio/types": "^10.2.0",
-    "edgedriver": "^7.0.0",
+    "edgedriver": "^8.0.0",
     "jsdom": "^30.0.1",
     "react-doctor": "^0.9.23",
     "shadcn": "^4.23.0",
