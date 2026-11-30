@@ -39,7 +39,6 @@ Two are built in: **Ward** (`AsciiWard.tsx`, the default), the brand kit's `asci
 - `src/modules/welcome/backgroundLibrary.ts` fetches the index, downloads a loop, checks byte count, the MP4 `ftyp` box and the index's SHA-256, and stores it as a Blob in IndexedDB (`nexis-welcome-backgrounds`), which every window shares. Installs and removals emit `nexis://welcome-backgrounds-changed` so the Settings picker in another window re-reads.
 - **Backgrounds are data only.** A library entry is a video played by a muted `<video>` from a `blob:` URL; nothing downloaded is executed. Keep it that way: the main webview holds PTY, fs and AI-tool IPC, so a "live" scene shipped as JavaScript would be code from a repo running with all of that. CSP allows `raw.githubusercontent.com` in `connect-src`/`img-src` and `blob:` in `media-src` for this and nothing else.
 - `LibraryVideoBackground` falls back to Ward when the background has been removed or the webview cannot decode H.264 (WebKitGTK without the GStreamer libav plugin).
-- The download caps (`MAX_BYTES` 160 MB, poster 6 MB) are sized for 4K (3840x2400) loops; the published set is still 1600x1000.
 - Rotation includes installed library backgrounds after the built-ins; `nextWelcomeBg(current, installed)` restarts at the first when the current one was uninstalled.
 - To publish a new one: render the loop in occult-dioramas, then in nexis-backgrounds run `scripts/encode.sh` and `node scripts/build-index.mjs`, which fills `bytes` and `sha256` (see that repo's AGENTS.md). Pushing `main` publishes to every Nexis.
 
