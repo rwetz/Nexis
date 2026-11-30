@@ -1092,7 +1092,7 @@ function SectionHeader({
       <span
         className={cn(
           "text-micro font-semibold uppercase tracking-[0.18em]",
-          isStaged ? "text-success/80 dark:text-success/70" : "text-muted-foreground/75",
+          isStaged ? "text-success/80 dark:text-success/70" : "text-muted-foreground",
         )}
       >
         {row.label}
@@ -1186,7 +1186,7 @@ const EntryRow = memo(function EntryRow({
             {fileName}
           </span>
           {pathLabel ? (
-            <span className="min-w-0 flex-1 truncate text-caption leading-tight text-muted-foreground/75">
+            <span className="min-w-0 flex-1 truncate text-caption leading-tight text-muted-foreground">
               {pathLabel}
             </span>
           ) : null}

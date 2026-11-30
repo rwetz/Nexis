@@ -36,13 +36,6 @@ export default defineConfig(async ({ mode }) => ({
     // in one and "Reset this layout" looked in the other.
     exclude: ["@nexis-epoch/desktop", "@epoch"],
   },
-  esbuild: {
-    drop: mode === "production" ? (["debugger"] as ["debugger"]) : [],
-    pure:
-      mode === "production"
-        ? ["console.debug", "console.info", "console.trace"]
-        : [],
-  },
   build: {
     target:
       process.env.TAURI_ENV_PLATFORM === "windows" ? "chrome120" : "es2022",
@@ -54,6 +47,7 @@ export default defineConfig(async ({ mode }) => ({
         epoch: path.resolve(__dirname, "epoch.html"),
       },
       output: {
+        minify: mode === "production" ? { compress: { dropDebugger: true, treeshake: { manualPureFunctions: ["console.debug", "console.info", "console.trace"] } } } : undefined,
         manualChunks(id: string) {
           // Vite/Rollup helper virtual modules (preload helper, commonjs
           // interop). Left unassigned, Rollup colocates them in whichever
