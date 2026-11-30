@@ -2,7 +2,13 @@ import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAtlasStore } from "@/modules/atlas/repos/store";
-import { dirtyCount, formatCount, relativeTime, type RepoSummary } from "@/modules/atlas/repos/types";
+import {
+  dirtyCount,
+  formatCount,
+  hygieneCount,
+  relativeTime,
+  type RepoSummary,
+} from "@/modules/atlas/repos/types";
 
 /** The rail on the left: every repo the config found, and the way back out
  *  of a city. Deliberately text-only — the canvas is where the shapes live.
@@ -15,6 +21,7 @@ export function RepoList() {
   const activeRepo = useAtlasStore((s) => s.activeRepo);
   const selectedPath = useAtlasStore((s) => s.selectedPath);
   const enterRepo = useAtlasStore((s) => s.enterRepo);
+  const prs = useAtlasStore((s) => s.prs);
   const backToAtlas = useAtlasStore((s) => s.backToAtlas);
 
   // Inside a city the rail marks where you are; out in the atlas it marks
@@ -47,6 +54,7 @@ export function RepoList() {
             key={repo.path}
             repo={repo}
             active={repo.path === marked}
+            hygiene={hygieneCount(repo, prs)}
             onOpen={() => void enterRepo(repo.path)}
           />
         ))}
@@ -58,10 +66,12 @@ export function RepoList() {
 function RepoRow({
   repo,
   active,
+  hygiene,
   onOpen,
 }: {
   repo: RepoSummary;
   active: boolean;
+  hygiene: number;
   onOpen: () => void;
 }) {
   const dirty = dirtyCount(repo);
@@ -86,15 +96,22 @@ function RepoRow({
             aria-label={`${dirty} uncommitted changes`}
           />
         )}
+        {hygiene > 0 && (
+          <span
+            className="size-1.5 shrink-0 rotate-45 rounded-[1px] bg-warning"
+            title={`${hygiene} to tidy: stale branches, worktrees, open PRs`}
+            aria-label={`${hygiene} cleanup items`}
+          />
+        )}
       </span>
-      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <span className="flex items-center gap-1.5 text-ui text-muted-foreground">
         <Icon name="git-branch" size="xs" />
-        <span className="truncate font-mono">{repo.branch || "—"}</span>
+        <span className="truncate font-mono">{repo.branch || "–"}</span>
         <span className="ml-auto shrink-0 tabular-nums">
           {formatCount(repo.files)} files
         </span>
       </span>
-      <span className="text-xs text-muted-foreground/65">
+      <span className="text-ui text-muted-foreground/65">
         {relativeTime(repo.last_commit?.time ?? null)}
         {repo.ahead > 0 && ` · ↑${repo.ahead}`}
         {repo.behind > 0 && ` · ↓${repo.behind}`}

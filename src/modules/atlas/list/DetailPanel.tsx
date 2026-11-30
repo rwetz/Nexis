@@ -6,9 +6,12 @@ import { revealPath } from "@/modules/atlas/repos/api";
 import { useAtlasHost } from "@/modules/atlas/repos/host";
 import { useAtlasStore } from "@/modules/atlas/repos/store";
 import {
+  prsFor,
   repoState,
+  staleBranchCount,
   STATE_META,
   type FileChange,
+  type PrCounts,
   type RepoDetail,
   type RepoSummary,
 } from "@/modules/atlas/repos/types";
@@ -74,12 +77,12 @@ function DetailBody({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span className={cn("size-2 shrink-0 rounded-full", meta.dot)} />
-            <h2 className="truncate font-heading text-base font-semibold">
+            <h2 className="truncate text-lg font-semibold">
               {summary.name}
             </h2>
-            <span className={cn("text-xs", meta.text)}>{meta.label}</span>
+            <span className={cn("text-ui", meta.text)}>{meta.label}</span>
           </div>
-          <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
+          <p className="mt-0.5 truncate font-mono text-ui text-muted-foreground">
             {summary.path}
           </p>
         </div>
@@ -89,7 +92,7 @@ function DetailBody({
         <section className="space-y-1.5 text-sm">
           <div className="flex items-center gap-2 text-muted-foreground">
             <Icon name="git-branch" size="sm" />
-            <span className="font-mono text-xs">
+            <span className="font-mono text-ui">
               {summary.branch}
               {summary.detached && " (detached)"}
               {summary.upstream && (
@@ -98,28 +101,30 @@ function DetailBody({
             </span>
           </div>
           {summary.upstream && (summary.ahead > 0 || summary.behind > 0) && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-ui text-muted-foreground">
               {summary.ahead > 0 && (
-                <span className="text-sky-400">{summary.ahead} ahead</span>
+                <span className="text-info">{summary.ahead} ahead</span>
               )}
               {summary.ahead > 0 && summary.behind > 0 && " · "}
               {summary.behind > 0 && (
-                <span className="text-orange-400">{summary.behind} behind</span>
+                <span className="text-warning">{summary.behind} behind</span>
               )}
             </p>
           )}
         </section>
+
+        <HealthSection summary={summary} />
 
         {summary.last_commit && (
           <section className="mt-4">
             <SectionTitle icon="git-commit">Last commit</SectionTitle>
             <div className="mt-1.5 rounded-xl border border-border/60 bg-background/60 p-3">
               <p className="text-sm">{summary.last_commit.summary}</p>
-              <p className="mt-1.5 font-mono text-xs text-muted-foreground">
+              <p className="mt-1.5 font-mono text-ui text-muted-foreground">
                 {summary.last_commit.hash} · {summary.last_commit.author}
               </p>
               <p
-                className="mt-0.5 text-xs text-muted-foreground"
+                className="mt-0.5 text-ui text-muted-foreground"
                 title={absoluteTime(summary.last_commit.time)}
               >
                 {relativeTime(summary.last_commit.time)}
@@ -144,7 +149,7 @@ function DetailBody({
             Changed files{files.length > 0 && ` (${files.length})`}
           </SectionTitle>
           {files.length === 0 ? (
-            <p className="mt-1.5 text-xs text-emerald-500/80">Working tree clean</p>
+            <p className="mt-1.5 text-ui text-success/80">Working tree clean</p>
           ) : (
             <ul className="mt-1.5 space-y-0.5">
               {files.map((f) => (
@@ -159,12 +164,12 @@ function DetailBody({
             Stashes{stashes.length > 0 && ` (${stashes.length})`}
           </SectionTitle>
           {stashes.length === 0 ? (
-            <p className="mt-1.5 text-xs text-muted-foreground">None</p>
+            <p className="mt-1.5 text-ui text-muted-foreground">None</p>
           ) : (
             <ul className="mt-1.5 space-y-0.5">
               {stashes.map((msg, i) => (
                 // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- display-only list, never reordered or filtered while mounted
-                <li key={i} className="truncate font-mono text-xs text-muted-foreground">
+                <li key={i} className="truncate font-mono text-ui text-muted-foreground">
                   stash@{"{"}
                   {i}
                   {"}"}: {msg}
@@ -204,6 +209,75 @@ function DetailBody({
   );
 }
 
+/** The cleanup list: every stale branch by name, grouped by why it is stale,
+ *  plus worktrees and open PRs. Branch names are what you would paste into
+ *  `git branch -d`, so they are shown whole rather than summarized. */
+function HealthSection({ summary }: { summary: RepoSummary }) {
+  const prsByRepo = useAtlasStore((s) => s.prs);
+  const prsUnavailable = useAtlasStore((s) => s.prsUnavailable);
+  const prs: PrCounts | null = prsFor(summary, prsByRepo);
+  const h = summary.health;
+  const stale = staleBranchCount(summary);
+  const base = h.default_branch ?? "the default branch";
+  const groups: { label: string; hint: string; names: string[] }[] = [
+    { label: "Merged", hint: `already in ${base}`, names: h.merged_branches },
+    { label: "Upstream gone", hint: "remote branch deleted", names: h.gone_branches },
+    { label: "Inactive", hint: "no recent commits", names: h.inactive_branches },
+  ].filter((g) => g.names.length > 0);
+
+  return (
+    <section className="mt-4">
+      <SectionTitle icon="wrench">Health</SectionTitle>
+      <div className="mt-1.5 space-y-2 rounded-xl border border-border/60 bg-background/60 p-3 text-ui">
+        {stale === 0 ? (
+          <p className="text-success/80">No stale branches</p>
+        ) : (
+          groups.map((g) => (
+            <div key={g.label}>
+              <p className="text-warning">
+                {g.label} ({g.names.length})
+                <span className="text-muted-foreground/70"> · {g.hint}</span>
+              </p>
+              <ul className="mt-0.5 space-y-0.5">
+                {g.names.map((name) => (
+                  <li key={name} className="truncate font-mono text-muted-foreground">
+                    {name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        )}
+        <p className="text-muted-foreground">
+          {h.worktrees === 0
+            ? "No linked worktrees"
+            : `${h.worktrees} linked worktree${h.worktrees === 1 ? "" : "s"}`}
+        </p>
+        {h.github && (
+          <p className="text-muted-foreground">
+            {prs ? (
+              prs.total === 0 ? (
+                "No open pull requests"
+              ) : (
+                <>
+                  <span className="text-info">
+                    {prs.total} open PR{prs.total === 1 ? "" : "s"}
+                  </span>
+                  {` · ${prs.human} human, ${prs.dependabot} Dependabot`}
+                </>
+              )
+            ) : (
+              <span title={prsUnavailable ?? undefined}>
+                Pull requests unavailable{prsUnavailable ? ` (${prsUnavailable})` : ""}
+              </span>
+            )}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function SectionTitle({
   icon,
   children,
@@ -212,7 +286,7 @@ function SectionTitle({
   children: React.ReactNode;
 }) {
   return (
-    <h3 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+    <h3 className="flex items-center gap-1.5 text-ui font-medium text-muted-foreground">
       <Icon name={icon} size="xs" />
       {children}
     </h3>
@@ -221,14 +295,14 @@ function SectionTitle({
 
 function FileRow({ file }: { file: FileChange }) {
   return (
-    <li className="flex items-center gap-2 font-mono text-xs">
+    <li className="flex items-center gap-2 font-mono text-ui">
       <span className="w-6 shrink-0 text-right tabular-nums">
         {file.conflicted ? (
           <span className="text-destructive">!!</span>
         ) : (
           <>
-            <span className="text-emerald-500">{file.index ?? " "}</span>
-            <span className="text-amber-400">{file.worktree ?? " "}</span>
+            <span className="text-success">{file.index ?? " "}</span>
+            <span className="text-warning">{file.worktree ?? " "}</span>
           </>
         )}
       </span>
