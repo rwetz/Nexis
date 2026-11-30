@@ -294,6 +294,8 @@ export const config: WebdriverIO.Config = {
         } as WebdriverIO.Capabilities),
   ],
 
+  // v10 defaults to strict selectors; this suite intentionally uses the first matching chrome element.
+  strictSelectors: false,
   logLevel: "warn",
   bail: 0,
   waitforTimeout: 15_000,
