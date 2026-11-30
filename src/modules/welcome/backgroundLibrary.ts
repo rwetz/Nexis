@@ -32,9 +32,12 @@ import { emit, listen, type UnlistenFn } from "@/platform/events";
 export const LIBRARY_URL = "https://raw.githubusercontent.com/rwetz/nexis-backgrounds/main";
 export const LIBRARY_PAGE = "https://github.com/rwetz/nexis-backgrounds";
 export const FORMAT = 1;
-/** Refuse anything bigger: a library loop is ~10 MB. */
-export const MAX_BYTES = 64 * 1024 * 1024;
-const MAX_POSTER_BYTES = 2 * 1024 * 1024;
+/** Refuse anything bigger. Sized for 4K (3840x2400) H.264 loops, which run
+ *  roughly 30-60 MB at a quality bitrate; the 1600x1000 loops are ~10 MB. The
+ *  index's byte count and SHA-256 still gate every download. */
+export const MAX_BYTES = 160 * 1024 * 1024;
+/** A 4K poster JPEG can pass 2 MB. */
+const MAX_POSTER_BYTES = 6 * 1024 * 1024;
 /** Prefix a library background's id carries in the welcomeBackgroundId pref. */
 export const LIB_PREFIX = "lib:";
 export const BACKGROUNDS_CHANGED_EVENT = "nexis://welcome-backgrounds-changed";

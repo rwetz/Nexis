@@ -62,6 +62,7 @@ import {
 import { RainbowDefs } from "./RainbowDefs";
 import { installRainbowAccent } from "./rainbowAccent";
 import { SurfaceLayer } from "./SurfaceLayer";
+import { usePreferencesStore } from "@/modules/settings/preferences";
 import { getBuiltinTheme, getDefaultTheme, migrateThemeId } from "./themes";
 import type { Theme } from "./types";
 
@@ -139,6 +140,22 @@ function resolveTheme(id: string, custom: Theme[]): Theme {
 }
 
 export function ThemeProvider({ children, defaultMode = "system" }: ThemeProviderProps) {
+  const initPreferences = usePreferencesStore((s) => s.init);
+  useEffect(() => {
+    void initPreferences();
+  }, [initPreferences]);
+  const glassChrome = usePreferencesStore((s) => s.glassChrome);
+  const glassTint = usePreferencesStore((s) => s.glassTint);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (glassChrome === "off") root.removeAttribute("data-glass-chrome");
+    else root.setAttribute("data-glass-chrome", glassChrome);
+    root.style.setProperty("--glass-user-tint", String(glassTint));
+    return () => {
+      root.removeAttribute("data-glass-chrome");
+      root.style.removeProperty("--glass-user-tint");
+    };
+  }, [glassChrome, glassTint]);
   const [mode, setModeState] = useState<ThemePref>(() => readFastMode(defaultMode));
   const [themeId, setThemeIdState] = useState<string>(() => readFastThemeId());
   const [customThemes, setCustomThemes] = useState<Theme[]>([]);
@@ -320,6 +337,9 @@ export function ThemeProvider({ children, defaultMode = "system" }: ThemeProvide
 
   return (
     <ThemeProviderContext.Provider value={value}>
+      {glassChrome !== "off" && (
+        <div className="nexis-glass-backdrop" data-kind="mesh" aria-hidden="true" />
+      )}
       <SurfaceLayer />
       {rainbowActive ? <RainbowDefs /> : null}
       {children}

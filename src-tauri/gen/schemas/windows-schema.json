@@ -2493,6 +2493,372 @@
           "markdownDescription": "Denies the save command without any pre-configured scope."
         },
         {
+          "description": "Every Epoch command. Project files are reached only through these, and each confines its paths to the open project; nothing here grants general filesystem or shell access.\n#### This default permission set includes:\n\n- `allow-app-info`\n- `allow-settings-get`\n- `allow-settings-save`\n- `allow-layout-load`\n- `allow-layout-save`\n- `allow-layout-delete`\n- `allow-project-open`\n- `allow-project-close`\n- `allow-project-current`\n- `allow-project-rescan`\n- `allow-project-recent`\n- `allow-project-forget`\n- `allow-project-files`\n- `allow-fs-list-dir`\n- `allow-fs-read-text`\n- `allow-fs-write-text`\n- `allow-toml-parse`\n- `allow-toml-set-value`\n- `allow-dataset-describe`\n- `allow-dataset-page`\n- `allow-dataset-stats`\n- `allow-sql-run`\n- `allow-sql-register-view`\n- `allow-query-cancel`\n- `allow-experiments-index`\n- `allow-experiments-list`\n- `allow-experiment-detail`\n- `allow-experiment-artifact`\n- `allow-model-inspect`\n- `allow-system-status`",
+          "type": "string",
+          "const": "epoch:default",
+          "markdownDescription": "Every Epoch command. Project files are reached only through these, and each confines its paths to the open project; nothing here grants general filesystem or shell access.\n#### This default permission set includes:\n\n- `allow-app-info`\n- `allow-settings-get`\n- `allow-settings-save`\n- `allow-layout-load`\n- `allow-layout-save`\n- `allow-layout-delete`\n- `allow-project-open`\n- `allow-project-close`\n- `allow-project-current`\n- `allow-project-rescan`\n- `allow-project-recent`\n- `allow-project-forget`\n- `allow-project-files`\n- `allow-fs-list-dir`\n- `allow-fs-read-text`\n- `allow-fs-write-text`\n- `allow-toml-parse`\n- `allow-toml-set-value`\n- `allow-dataset-describe`\n- `allow-dataset-page`\n- `allow-dataset-stats`\n- `allow-sql-run`\n- `allow-sql-register-view`\n- `allow-query-cancel`\n- `allow-experiments-index`\n- `allow-experiments-list`\n- `allow-experiment-detail`\n- `allow-experiment-artifact`\n- `allow-model-inspect`\n- `allow-system-status`"
+        },
+        {
+          "description": "Enables the app_info command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-app-info",
+          "markdownDescription": "Enables the app_info command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the dataset_describe command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-dataset-describe",
+          "markdownDescription": "Enables the dataset_describe command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the dataset_page command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-dataset-page",
+          "markdownDescription": "Enables the dataset_page command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the dataset_stats command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-dataset-stats",
+          "markdownDescription": "Enables the dataset_stats command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the experiment_artifact command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-experiment-artifact",
+          "markdownDescription": "Enables the experiment_artifact command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the experiment_detail command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-experiment-detail",
+          "markdownDescription": "Enables the experiment_detail command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the experiments_index command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-experiments-index",
+          "markdownDescription": "Enables the experiments_index command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the experiments_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-experiments-list",
+          "markdownDescription": "Enables the experiments_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the fs_list_dir command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-fs-list-dir",
+          "markdownDescription": "Enables the fs_list_dir command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the fs_read_text command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-fs-read-text",
+          "markdownDescription": "Enables the fs_read_text command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the fs_write_text command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-fs-write-text",
+          "markdownDescription": "Enables the fs_write_text command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the layout_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-layout-delete",
+          "markdownDescription": "Enables the layout_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the layout_load command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-layout-load",
+          "markdownDescription": "Enables the layout_load command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the layout_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-layout-save",
+          "markdownDescription": "Enables the layout_save command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the model_inspect command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-model-inspect",
+          "markdownDescription": "Enables the model_inspect command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the project_close command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-project-close",
+          "markdownDescription": "Enables the project_close command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the project_current command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-project-current",
+          "markdownDescription": "Enables the project_current command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the project_files command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-project-files",
+          "markdownDescription": "Enables the project_files command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the project_forget command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-project-forget",
+          "markdownDescription": "Enables the project_forget command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the project_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-project-open",
+          "markdownDescription": "Enables the project_open command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the project_recent command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-project-recent",
+          "markdownDescription": "Enables the project_recent command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the project_rescan command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-project-rescan",
+          "markdownDescription": "Enables the project_rescan command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the query_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-query-cancel",
+          "markdownDescription": "Enables the query_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the settings_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-settings-get",
+          "markdownDescription": "Enables the settings_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the settings_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-settings-save",
+          "markdownDescription": "Enables the settings_save command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sql_register_view command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-sql-register-view",
+          "markdownDescription": "Enables the sql_register_view command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sql_run command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-sql-run",
+          "markdownDescription": "Enables the sql_run command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the system_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-system-status",
+          "markdownDescription": "Enables the system_status command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the toml_parse command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-toml-parse",
+          "markdownDescription": "Enables the toml_parse command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the toml_set_value command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:allow-toml-set-value",
+          "markdownDescription": "Enables the toml_set_value command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the app_info command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-app-info",
+          "markdownDescription": "Denies the app_info command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the dataset_describe command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-dataset-describe",
+          "markdownDescription": "Denies the dataset_describe command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the dataset_page command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-dataset-page",
+          "markdownDescription": "Denies the dataset_page command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the dataset_stats command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-dataset-stats",
+          "markdownDescription": "Denies the dataset_stats command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the experiment_artifact command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-experiment-artifact",
+          "markdownDescription": "Denies the experiment_artifact command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the experiment_detail command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-experiment-detail",
+          "markdownDescription": "Denies the experiment_detail command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the experiments_index command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-experiments-index",
+          "markdownDescription": "Denies the experiments_index command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the experiments_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-experiments-list",
+          "markdownDescription": "Denies the experiments_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the fs_list_dir command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-fs-list-dir",
+          "markdownDescription": "Denies the fs_list_dir command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the fs_read_text command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-fs-read-text",
+          "markdownDescription": "Denies the fs_read_text command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the fs_write_text command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-fs-write-text",
+          "markdownDescription": "Denies the fs_write_text command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the layout_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-layout-delete",
+          "markdownDescription": "Denies the layout_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the layout_load command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-layout-load",
+          "markdownDescription": "Denies the layout_load command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the layout_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-layout-save",
+          "markdownDescription": "Denies the layout_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the model_inspect command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-model-inspect",
+          "markdownDescription": "Denies the model_inspect command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the project_close command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-project-close",
+          "markdownDescription": "Denies the project_close command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the project_current command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-project-current",
+          "markdownDescription": "Denies the project_current command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the project_files command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-project-files",
+          "markdownDescription": "Denies the project_files command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the project_forget command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-project-forget",
+          "markdownDescription": "Denies the project_forget command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the project_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-project-open",
+          "markdownDescription": "Denies the project_open command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the project_recent command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-project-recent",
+          "markdownDescription": "Denies the project_recent command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the project_rescan command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-project-rescan",
+          "markdownDescription": "Denies the project_rescan command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the query_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-query-cancel",
+          "markdownDescription": "Denies the query_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the settings_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-settings-get",
+          "markdownDescription": "Denies the settings_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the settings_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-settings-save",
+          "markdownDescription": "Denies the settings_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sql_register_view command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-sql-register-view",
+          "markdownDescription": "Denies the sql_register_view command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sql_run command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-sql-run",
+          "markdownDescription": "Denies the sql_run command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the system_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-system-status",
+          "markdownDescription": "Denies the system_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the toml_parse command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-toml-parse",
+          "markdownDescription": "Denies the toml_parse command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the toml_set_value command without any pre-configured scope.",
+          "type": "string",
+          "const": "epoch:deny-toml-set-value",
+          "markdownDescription": "Denies the toml_set_value command without any pre-configured scope."
+        },
+        {
           "description": "No features are enabled by default, as we believe\nthe shortcuts can be inherently dangerous and it is\napplication specific if specific shortcuts should be\nregistered or unregistered.\n",
           "type": "string",
           "const": "global-shortcut:default",

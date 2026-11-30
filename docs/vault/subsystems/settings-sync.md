@@ -26,6 +26,15 @@ Every user-facing preference write goes through `writePref(key, value)` (`store.
 
 See [[prefs-propagation]] for the end-to-end flow.
 
+## Binding a control to a preference
+
+- **Sliders use `PrefSlider`** (`src/settings/components/PrefSlider.tsx`), never `<Slider value={[pref]} onValueChange={setPref}>`. Every setter is a full `writePref` transaction (disk save + broadcast), and the store only changes when its echo arrives, so a slider bound straight to the store writes on every pointer move, queues the writes, and trails the pointer: the UI zoom slider shipped that way. `PrefSlider` keeps a local draft for the thumb, throttles live writes (one in flight, newest wins), always writes on release, and hands the thumb back to the store once nothing is pending.
+- Toggles and pickers are fine bound directly: one click is one write.
+
+## Settings search
+
+`src/settings/settingsIndex.ts` is the index the dialog's search lists individual settings from (`searchSettings`). Each entry names the tab and a `data-setting-id` anchor; the dialog switches tab, waits a few frames for the anchor, scrolls it to centre and sets `data-search-flash` (styled in `globals.css`). `SettingRow` derives its anchor from a string title via `settingAnchorId`, so a new row only needs an index entry; markup titles and non-row controls set the attribute themselves. A control that only exists in some modes gets a `fallback` anchor. **When you add or rename a setting, add or fix its index entry:** `settingsIndex.test.tsx` renders every indexed tab and fails on an entry with no anchor. The coarser tab-level `keywords` in `SettingsDialog.tsx` still filter the page list.
+
 ## Not in the prefs store
 
 - **API keys** → OS keychain (`secrets_*`, `ai/lib/keyring.ts`); change signal is `nexis://ai-keys-changed` via `emitKeysChanged()`

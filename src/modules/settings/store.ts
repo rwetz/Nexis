@@ -56,7 +56,10 @@ export function isContrastPref(value: unknown): value is ContrastPref {
 
 export const DEFAULT_THEME_ID = "nexis-default";
 
-export type BackgroundKind = "none" | "image" | "animated";
+/** What sits under the UI as a picture. Builds before the overlay effects
+ *  were split out also stored `"animated"` here; `loadPreferences` reads that
+ *  as `"none"` and carries the effect over into `overlayEffect`. */
+export type BackgroundKind = "none" | "image";
 
 export type AnimatedBgId = "aurora" | "particles" | "threads";
 
@@ -183,12 +186,18 @@ export type Preferences = {
   contrast: ContrastPref;
   backgroundKind: BackgroundKind;
   backgroundImageId: string | null;
-  backgroundAnimatedId: AnimatedBgId | null;
+  /** An animated effect drawn over the whole window, independent of the
+   *  background image (both can be on). `null` is off. */
+  overlayEffect: AnimatedBgId | null;
+  /** 0..1, halved on render like the background image (BG_OPACITY_RENDER_FACTOR). */
+  overlayEffectStrength: number;
   /** Which background the welcome screen shows. */
   welcomeBackgroundId: WelcomeBgId;
   /** Advance `welcomeBackgroundId` one step through WELCOME_BG_ORDER each
    * time the welcome screen is shown, so it rotates as you use the app. */
   welcomeBackgroundCycle: boolean;
+  glassChrome: "off" | "clear" | "regular" | "frosted" | "tinted";
+  glassTint: number;
   backgroundOpacity: number;
   backgroundBlur: number;
   defaultModelId: ModelId;
@@ -308,9 +317,15 @@ const KEY_RAINBOW_ACCENT = "rainbowAccent";
 const KEY_CONTRAST = "contrast";
 const KEY_BG_KIND = "backgroundKind";
 const KEY_BG_IMAGE_ID = "backgroundImageId";
+/** Legacy: the effect id while effects shared `backgroundKind`. Read once to
+ *  migrate into KEY_OVERLAY_EFFECT, never written. */
 const KEY_BG_ANIMATED_ID = "backgroundAnimatedId";
+const KEY_OVERLAY_EFFECT = "overlayEffect";
+const KEY_OVERLAY_EFFECT_STRENGTH = "overlayEffectStrength";
 const KEY_WELCOME_BG = "welcomeBackgroundId";
 const KEY_WELCOME_BG_CYCLE = "welcomeBackgroundCycle";
+const KEY_GLASS_CHROME = "glassChrome";
+const KEY_GLASS_TINT = "glassTint";
 const KEY_BG_OPACITY = "backgroundOpacity";
 const KEY_BG_BLUR = "backgroundBlur";
 const KEY_DEFAULT_MODEL = "defaultModelId";
@@ -413,9 +428,12 @@ export const DEFAULT_PREFERENCES: Preferences = {
   contrast: "system",
   backgroundKind: "none",
   backgroundImageId: null,
-  backgroundAnimatedId: null,
+  overlayEffect: null,
+  overlayEffectStrength: 0.5,
   welcomeBackgroundId: "ward",
   welcomeBackgroundCycle: true,
+  glassChrome: "off",
+  glassTint: 0,
   backgroundOpacity: 0.5,
   backgroundBlur: 0,
   defaultModelId: DEFAULT_MODEL_ID,
@@ -522,6 +540,14 @@ export async function loadPreferences(): Promise<Preferences> {
   const entries = await store.entries();
   const map = new Map<string, unknown>(entries);
   const get = <T>(k: string): T | undefined => map.get(k) as T | undefined;
+  const overlay = readOverlayEffect(get);
+  // The carry-over from `backgroundKind: "animated"` only holds while that key
+  // still says so; choosing an image would end it and lose the effect on the
+  // next launch. Write it down the first time it is read.
+  if (get(KEY_OVERLAY_EFFECT) === undefined && overlay.overlayEffect !== null) {
+    void writePref(KEY_OVERLAY_EFFECT, overlay.overlayEffect);
+    void writePref(KEY_OVERLAY_EFFECT_STRENGTH, overlay.overlayEffectStrength);
+  }
   return {
     theme: get<ThemePref>(KEY_THEME) ?? DEFAULT_PREFERENCES.theme,
     themeId: get<string>(KEY_THEME_ID) ?? DEFAULT_PREFERENCES.themeId,
@@ -530,14 +556,11 @@ export async function loadPreferences(): Promise<Preferences> {
     contrast: isContrastPref(get(KEY_CONTRAST))
       ? (get(KEY_CONTRAST) as ContrastPref)
       : DEFAULT_PREFERENCES.contrast,
-    backgroundKind:
-      get<BackgroundKind>(KEY_BG_KIND) ?? DEFAULT_PREFERENCES.backgroundKind,
+    backgroundKind: get(KEY_BG_KIND) === "image" ? "image" : "none",
     backgroundImageId:
       get<string | null>(KEY_BG_IMAGE_ID) ??
       DEFAULT_PREFERENCES.backgroundImageId,
-    backgroundAnimatedId:
-      get<AnimatedBgId | null>(KEY_BG_ANIMATED_ID) ??
-      DEFAULT_PREFERENCES.backgroundAnimatedId,
+    ...overlay,
     // A value stored by an earlier build may name a background that no
     // longer exists ("dotgrid"). Falling through to the default beats
     // rendering nothing at all.
@@ -547,6 +570,8 @@ export async function loadPreferences(): Promise<Preferences> {
     welcomeBackgroundCycle:
       get<boolean>(KEY_WELCOME_BG_CYCLE) ??
       DEFAULT_PREFERENCES.welcomeBackgroundCycle,
+    glassChrome: (["off", "clear", "regular", "frosted", "tinted"] as const).find((v) => v === get(KEY_GLASS_CHROME)) ?? "off",
+    glassTint: clampBgOpacity(get<number>(KEY_GLASS_TINT) ?? 0),
     backgroundOpacity: clampBgOpacity(
       get<number>(KEY_BG_OPACITY) ?? DEFAULT_PREFERENCES.backgroundOpacity,
     ),
@@ -777,8 +802,51 @@ export async function setBackgroundImageId(value: string | null): Promise<void> 
   await writePref(KEY_BG_IMAGE_ID, value);
 }
 
-export async function setBackgroundAnimatedId(value: AnimatedBgId | null): Promise<void> {
-  await writePref(KEY_BG_ANIMATED_ID, value);
+export async function setOverlayEffect(value: AnimatedBgId | null): Promise<void> {
+  await writePref(KEY_OVERLAY_EFFECT, value);
+}
+
+export async function setOverlayEffectStrength(value: number): Promise<void> {
+  await writePref(KEY_OVERLAY_EFFECT_STRENGTH, clampBgOpacity(value));
+}
+
+const ANIMATED_BG_IDS: readonly AnimatedBgId[] = ["aurora", "particles", "threads"];
+const isAnimatedBgId = (v: unknown): v is AnimatedBgId =>
+  ANIMATED_BG_IDS.includes(v as AnimatedBgId);
+
+/**
+ * The overlay effect, migrating the pre-split shape on the fly. Until an
+ * effect has been chosen with the new setting, a stored
+ * `backgroundKind: "animated"` still means "this effect is on", at the
+ * strength the shared opacity slider had. `loadPreferences` then persists
+ * the carried-over values, so later changes to `backgroundKind` cannot undo it.
+ */
+export function readOverlayEffect(
+  get: <T>(k: string) => T | undefined,
+): Pick<Preferences, "overlayEffect" | "overlayEffectStrength"> {
+  const stored = get<unknown>(KEY_OVERLAY_EFFECT);
+  if (stored !== undefined) {
+    return {
+      overlayEffect: isAnimatedBgId(stored) ? stored : null,
+      overlayEffectStrength: clampBgOpacity(
+        get<number>(KEY_OVERLAY_EFFECT_STRENGTH) ??
+          DEFAULT_PREFERENCES.overlayEffectStrength,
+      ),
+    };
+  }
+  if (get(KEY_BG_KIND) === "animated") {
+    const legacy = get<unknown>(KEY_BG_ANIMATED_ID);
+    return {
+      overlayEffect: isAnimatedBgId(legacy) ? legacy : "aurora",
+      overlayEffectStrength: clampBgOpacity(
+        get<number>(KEY_BG_OPACITY) ?? DEFAULT_PREFERENCES.overlayEffectStrength,
+      ),
+    };
+  }
+  return {
+    overlayEffect: null,
+    overlayEffectStrength: DEFAULT_PREFERENCES.overlayEffectStrength,
+  };
 }
 
 export async function setWelcomeBackgroundId(value: WelcomeBgId): Promise<void> {
@@ -790,6 +858,14 @@ export async function setWelcomeBackgroundCycle(value: boolean): Promise<void> {
 }
 
 
+
+export async function setGlassChrome(value: Preferences["glassChrome"]): Promise<void> {
+  await writePref(KEY_GLASS_CHROME, value);
+}
+
+export async function setGlassTint(value: number): Promise<void> {
+  await writePref(KEY_GLASS_TINT, clampBgOpacity(value));
+}
 
 export async function setBackgroundOpacity(value: number): Promise<void> {
   await writePref(KEY_BG_OPACITY, clampBgOpacity(value));
@@ -1123,9 +1199,12 @@ export async function onPreferencesChange(
     [KEY_CONTRAST]: "contrast",
     [KEY_BG_KIND]: "backgroundKind",
     [KEY_BG_IMAGE_ID]: "backgroundImageId",
-    [KEY_BG_ANIMATED_ID]: "backgroundAnimatedId",
+    [KEY_OVERLAY_EFFECT]: "overlayEffect",
+    [KEY_OVERLAY_EFFECT_STRENGTH]: "overlayEffectStrength",
     [KEY_WELCOME_BG]: "welcomeBackgroundId",
     [KEY_WELCOME_BG_CYCLE]: "welcomeBackgroundCycle",
+    [KEY_GLASS_CHROME]: "glassChrome",
+    [KEY_GLASS_TINT]: "glassTint",
     [KEY_BG_OPACITY]: "backgroundOpacity",
     [KEY_BG_BLUR]: "backgroundBlur",
     [KEY_DEFAULT_MODEL]: "defaultModelId",

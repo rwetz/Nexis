@@ -12,7 +12,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Icon, type IconName } from "@/components/icon";
-import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import {
   Tooltip,
@@ -68,6 +67,7 @@ import { Button } from "@/components/ui/button";
 import { redactSensitive } from "@/modules/ai/lib/redact";
 import { DEFAULT_PREFERENCES } from "@/modules/settings/store";
 import { SectionHeader } from "../components/SectionHeader";
+import { PrefSlider } from "../components/PrefSlider";
 import { SettingRow } from "../components/SettingRow";
 
 const APPEARANCE: {
@@ -204,7 +204,7 @@ export function GeneralSection() {
         description="Mode, editor, and startup."
       />
 
-      <div className="flex flex-col gap-2">
+      <div data-setting-id="appearance" className="flex flex-col gap-2">
         <Label>Appearance</Label>
         <div className="grid grid-cols-3 gap-2">
           {APPEARANCE.map((o) => (
@@ -230,7 +230,7 @@ export function GeneralSection() {
         </p>
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div data-setting-id="contrast" className="flex flex-col gap-2">
         <Label>Contrast</Label>
         <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Contrast">
           {CONTRAST.map((o) => (
@@ -261,21 +261,19 @@ export function GeneralSection() {
 
       <div className="flex flex-col gap-2">
         <Label>Zoom</Label>
-        <div className="flex flex-col gap-3 rounded-lg border border-border/60 p-3">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-ui text-muted-foreground">
-              UI zoom level
-            </span>
-            <span className="tabular-nums text-caption text-muted-foreground">
-              {Math.round(zoomLevel * 100)}%
-            </span>
-          </div>
-          <Slider
-            value={[zoomLevel]}
+        <div data-setting-id="ui-zoom-level" className="rounded-lg border border-border/60 p-3">
+          <PrefSlider
+            label="UI zoom level"
+            description="Also on the Zoom in, Zoom out and Reset zoom shortcuts."
+            value={zoomLevel}
+            commit={(v) => setZoomLevel(Math.round(v * 100) / 100)}
             min={ZOOM_MIN}
             max={ZOOM_MAX}
             step={ZOOM_STEP}
-            onValueChange={(v) => void setZoomLevel(v[0] ?? 1)}
+            format={(v) => `${Math.round(v * 100)}%`}
+            minLabel={`${ZOOM_MIN * 100}%`}
+            maxLabel={`${ZOOM_MAX * 100}%`}
+            resetTo={1}
           />
         </div>
       </div>
@@ -318,6 +316,7 @@ export function GeneralSection() {
       <div className="flex flex-col gap-2">
         <Label>Terminal</Label>
         <SettingRow
+          settingId="use-webgl-renderer"
           title={
             <span className="inline-flex items-center gap-1.5">
               Use WebGL renderer

@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "@nexis/design/styles/glass.css";
 @import "shadcn/tailwind.css";
 @import "./fonts.css";
 @import "./code-highlight.css";
@@ -1416,4 +1417,33 @@ html[data-contrast="high"] [class*="backdrop-blur"] {
 html[data-contrast="high"] ::placeholder {
   color: var(--muted-foreground);
   opacity: 1;
+}
+
+/* Keep the design system's negative-z mesh above the opaque window root. */
+html[data-glass-chrome] #root,
+html[data-glass-chrome] #settings-root {
+  isolation: isolate;
+}
+
+/* A setting reached from the Settings search: a brief brand ring so the eye
+ * lands on it after the scroll. SettingsDialog sets and clears the attribute. */
+[data-search-flash] {
+  border-radius: var(--radius-lg);
+  animation: nexis-search-flash 1.6s var(--ease-enter);
+}
+@keyframes nexis-search-flash {
+  0%, 35% {
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--brand) 70%, transparent);
+    background-color: color-mix(in oklab, var(--brand) 8%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 2px transparent;
+    background-color: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-search-flash] {
+    animation: none;
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--brand) 70%, transparent);
+  }
 }

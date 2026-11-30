@@ -98,16 +98,9 @@ export function WelcomeScreen({ onNewTerminal }: Props) {
   const storedBg = usePreferencesStore((s) => s.welcomeBackgroundId);
   const cycle = usePreferencesStore((s) => s.welcomeBackgroundCycle);
 
-  // The background shown for THIS viewing.
-  //
-  // Held in state rather than read straight from the store, because the
-  // rotation writes the NEXT id back to preferences on mount: reading the
-  // store directly would swap the background out from under the viewer the
-  // instant that write landed. `rotatedTo` records what the rotation chose,
-  // so a later picker change can be told apart from the rotation's own echo.
+  // Follow the selected preference, including a cycle advance on mount.
   const [shown, setShown] = useState<WelcomeBgId>(storedBg);
   const rotatedRef = useRef(false);
-  const rotatedTo = useRef<WelcomeBgId | null>(null);
 
   useEffect(() => {
     if (rotatedRef.current) return;
@@ -125,7 +118,7 @@ export function WelcomeScreen({ onNewTerminal }: Props) {
           current,
           installed.map((b) => libraryPrefId(b.id)),
         );
-        rotatedTo.current = next;
+        if (usePreferencesStore.getState().welcomeBackgroundId !== current) return;
         void setWelcomeBackgroundId(next).catch(() => {});
       });
     // Mount only: cycling advances once per viewing, not on every preference
@@ -134,11 +127,8 @@ export function WelcomeScreen({ onNewTerminal }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Picking a background in Settings takes effect immediately, even with
-  // cycling on. The one write this ignores is the rotation's own — that
-  // value is what the NEXT viewing should open with, not this one.
+  // Picker changes and cycle advances update the visible background.
   useEffect(() => {
-    if (storedBg === rotatedTo.current) return;
     setShown(storedBg);
   }, [storedBg]);
 

@@ -7,6 +7,10 @@ description: How a theme becomes CSS variables, builtin/community/custom sets, t
 
 A theme is a data object (`Theme` in `src/modules/theme/types.ts`), not a stylesheet. `ThemeProvider` resolves the active id plus the resolved light/dark mode, and `applyTheme()` writes the variant's colours onto `document.documentElement` as CSS custom properties (`--background`, `--sidebar-*`, `--terminal-ansi-*`, …). Everything downstream: Tailwind tokens, xterm.js, the surface/glow layer: reads those variables rather than the theme object. Selecting the default theme calls `clearTheme()` instead, which removes the properties and lets `src/styles/globals.css` supply the base look.
 
+## Window glass
+
+Nexis keeps its own theme provider, so the shared design package's provider cannot own these settings. `glassTint` is not a colour: it is how far every glass surface is pulled from its material's designed opacity toward solid (`--glass-user-tint`), which is why Settings labels it **Opacity**. `glassChrome` and `glassTint` go through the regular cross-window preferences channel; `ThemeProvider` stamps the design package's `data-glass-chrome` and `--glass-user-tint` on the document. The main and tool shells carry `data-app-shell`, and a mesh backdrop sits in an isolated root so it paints above the window background. The shared `glass.css` handles the presets and accessibility fallbacks.
+
 ## The three sets
 
 - **Nexis themes** (`themes/*.ts`): seventeen (the six quiet originals plus Vermillion and the ten loud ones added in 1.26.0), all with light *and* dark variants. They are **generated**, not hand-written: `scripts/generate-theme-palettes.py` cuts every one from a single shared OKLCH lightness ramp so the set holds one contrast profile across every hue family. Edit the script's `THEMES` table and re-run it; do not hand-edit the emitted `.ts`.
@@ -25,7 +29,7 @@ Four are `ogl` fragment shaders on a full-screen triangle (Aurora, Particles, Th
 
 ### Two background sets, deliberately separate
 
-`AnimatedBgId` (Aurora / Particles / Threads) is the **app-wide** background: it sits behind every pane at low opacity via `SurfaceLayer`, and its job is to stay out of the way of work.
+`AnimatedBgId` (Aurora / Particles / Threads) is the **app-wide overlay effect** (`overlayEffect` + `overlayEffectStrength`). Despite the old "background" naming it is not behind anything: `SurfaceLayer` draws it, like the background image, as a fixed click-through layer at the top z-index over the whole window, dialogs included, at no more than half opacity (`BG_OPACITY_RENDER_FACTOR`). Panes are opaque, so a layer actually behind them would be invisible. Image and effect are independent and can both render. Until 2026-11 the effect was a third `backgroundKind` ("animated"); `readOverlayEffect` in `store.ts` carries that shape over and `loadPreferences` persists the result.
 
 `WelcomeBgId` is the **welcome screen's own** set, owned by `WelcomeScreen`. That surface is the one place in Nexis allowed to be scenery, so its backgrounds are full-strength and `position: absolute` (they fill a pane, they are not a window overlay); a radial mask (`.welcome-bg`) holds the centre back so the mark and wordmark read over any of them. `WELCOME_BG_ORDER` + `nextWelcomeBg` rotate it **once per viewing** when `welcomeBackgroundCycle` is on: the rotation writes the *next* id back to preferences, so the screen holds what it started with and the next viewing picks up the write.
 
@@ -35,6 +39,7 @@ Two are built in: **Ward** (`AsciiWard.tsx`, the default), the brand kit's `asci
 - `src/modules/welcome/backgroundLibrary.ts` fetches the index, downloads a loop, checks byte count, the MP4 `ftyp` box and the index's SHA-256, and stores it as a Blob in IndexedDB (`nexis-welcome-backgrounds`), which every window shares. Installs and removals emit `nexis://welcome-backgrounds-changed` so the Settings picker in another window re-reads.
 - **Backgrounds are data only.** A library entry is a video played by a muted `<video>` from a `blob:` URL; nothing downloaded is executed. Keep it that way: the main webview holds PTY, fs and AI-tool IPC, so a "live" scene shipped as JavaScript would be code from a repo running with all of that. CSP allows `raw.githubusercontent.com` in `connect-src`/`img-src` and `blob:` in `media-src` for this and nothing else.
 - `LibraryVideoBackground` falls back to Ward when the background has been removed or the webview cannot decode H.264 (WebKitGTK without the GStreamer libav plugin).
+- The download caps (`MAX_BYTES` 160 MB, poster 6 MB) are sized for 4K (3840x2400) loops; the published set is still 1600x1000.
 - Rotation includes installed library backgrounds after the built-ins; `nextWelcomeBg(current, installed)` restarts at the first when the current one was uninstalled.
 - To publish a new one: render the loop in occult-dioramas, then in nexis-backgrounds run `scripts/encode.sh` and `node scripts/build-index.mjs`, which fills `bytes` and `sha256` (see that repo's AGENTS.md). Pushing `main` publishes to every Nexis.
 
@@ -54,7 +59,7 @@ Dither alone is not theme-tinted: it ships the grey-on-black BG Studio settings 
 - `src/styles/terminalTheme.ts`: reads the `--terminal-*` variables back out into an xterm.js `ITheme`
 - `src/modules/theme/folderColor.ts`: per-theme explorer folder tint
 - `src/modules/explorer/lib/iconResolver.ts`: retints the catppuccin file-tree art onto `--terminal-ansi-*`; `lib/FileTypeIcon.tsx` inlines it
-- `src/settings/sections/ThemesSection.tsx`: the grouped picker (`ThemeGroup`)
+- `src/settings/sections/ThemesSection.tsx`: Settings → Themes, in four parts (Theme, Glass, Background, Welcome screen) under a sticky `JumpBar`. `GLASS_MODES` mirrors the `--gc-shell`/`--gc-blur` presets in `@nexis/design`'s `glass.css` so the tiles preview what the window gets; if the design package retunes a preset, update the table. `useGlassBlocker` names why glass is not drawn (Linux, high contrast, reduced transparency)
 - `scripts/generate-theme-palettes.py`: the ramp, the contrast floors, the `.ts` renderer, and the base palette pasted into `globals.css`
 
 ## Invariants / gotchas

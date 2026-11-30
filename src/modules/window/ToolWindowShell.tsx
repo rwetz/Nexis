@@ -53,7 +53,7 @@ export function ToolWindowShell({ tool }: { tool: ToolWindowContribution }) {
   return (
     <ThemeProvider>
       <TooltipProvider>
-        <div ref={shellRef} className="nexis-window-enter relative flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+        <div ref={shellRef} data-app-shell className="nexis-window-enter relative flex h-dvh flex-col overflow-hidden bg-background text-foreground">
           <WindowResizeEdges />
           <header
             data-tauri-drag-region

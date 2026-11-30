@@ -2181,7 +2181,7 @@ function MainApp() {
   const shell = (
     <ThemeProvider>
       <TooltipProvider>
-        <div className="relative flex h-screen flex-col overflow-hidden bg-background text-foreground">
+        <div data-app-shell className="relative flex h-screen flex-col overflow-hidden bg-background text-foreground">
           {/* Outside .zoom-content on purpose — CSS zoom would scale the
               fixed-position hit strips away from the real window edges. */}
           <WindowResizeEdges />

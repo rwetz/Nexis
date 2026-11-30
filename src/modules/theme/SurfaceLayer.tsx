@@ -89,9 +89,8 @@ function hexToRgbTuple(hex: string): [number, number, number] {
 export function SurfaceLayer() {
   const [fastPath] = useState(readBgFastPath);
   const hydrated = usePreferencesStore((s) => s.hydrated);
-  const backgroundKind = usePreferencesStore((s) => s.backgroundKind);
-  const backgroundAnimatedId = usePreferencesStore((s) => s.backgroundAnimatedId);
-  const backgroundOpacity = usePreferencesStore((s) => s.backgroundOpacity);
+  const overlayEffect = usePreferencesStore((s) => s.overlayEffect);
+  const overlayEffectStrength = usePreferencesStore((s) => s.overlayEffectStrength);
   const storeImageActive = usePreferencesStore(
     (s) => s.backgroundKind === "image" && !!s.backgroundImageId,
   );
@@ -104,25 +103,27 @@ export function SurfaceLayer() {
   // hiding with CSS) also means no WebGL context for an animated one.
   if (highContrast) return null;
 
-  // Animated backgrounds — only render after store hydration
-  if (hydrated && backgroundKind === "animated" && backgroundAnimatedId) {
-    const primary = getPrimaryHex(themeId, resolvedMode, customThemes);
-    return (
+  // The background image and the overlay effect are independent settings and
+  // can both be on: each is its own fixed, click-through layer over the whole
+  // window. The effect only renders after hydration (it has no fast path).
+  const effect =
+    hydrated && overlayEffect ? (
       <AnimatedBackground
-        // Re-mount on background type OR theme change so colors refresh
-        key={`${backgroundAnimatedId}-${themeId}-${resolvedMode}`}
-        id={backgroundAnimatedId}
-        primaryHex={primary}
-        opacity={backgroundOpacity * BG_OPACITY_RENDER_FACTOR}
+        // Re-mount on effect OR theme change so colors refresh
+        key={`${overlayEffect}-${themeId}-${resolvedMode}`}
+        id={overlayEffect}
+        primaryHex={getPrimaryHex(themeId, resolvedMode, customThemes)}
+        opacity={overlayEffectStrength * BG_OPACITY_RENDER_FACTOR}
       />
-    );
-  }
+    ) : null;
 
-  if (imageActive) {
-    return <BackgroundImage fastImageId={fastPath.imageId} />;
-  }
-
-  return null;
+  if (!imageActive && !effect) return null;
+  return (
+    <>
+      {imageActive ? <BackgroundImage fastImageId={fastPath.imageId} /> : null}
+      {effect}
+    </>
+  );
 }
 
 type AnimBgProps = {
