@@ -49,8 +49,10 @@ Also prune `ROADMAP.md` of anything this release landed: it tracks only what's p
 ```sh
 git commit -m "release: v1.24.0: <short theme>"
 git tag -a v1.24.0 -m "v1.24.0: <short theme>"   # annotated, `v` prefix
-git push origin main --follow-tags
+git push origin main v1.24.0                       # name the tag; never --follow-tags
 ```
+
+**Push the tag by name, never with `--follow-tags`.** `--follow-tags` pushes *every* local annotated tag that points into the pushed history, and this repository's history carries other projects' tags: Atlas was merged in with its own `v0.3.0`. Any `v*` tag reaching GitHub starts `release.yml`, so v1.33.0's `--follow-tags` push also published `v0.3.0` and queued a bogus "Release v0.3.0" build that had to be cancelled and the tag deleted remote-side. Before tagging, `git ls-remote --tags origin` against `git tag` shows which local tags were never pushed; leave them local.
 
 The subject line's theme is reused as the tag subject and reads as the release title. The commit body is a few prose paragraphs describing the release as a whole, not a changelog copy, which the release notes already link to.
 
