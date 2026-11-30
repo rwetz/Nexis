@@ -10,9 +10,9 @@ import type { Theme, ThemeMode } from "../types";
 import {
   getBuiltinTheme,
   listBuiltinThemes,
-  listCommunityThemes,
   listNexisThemes,
   migrateThemeId,
+  RETIRED,
 } from ".";
 
 // ─── WCAG 2.1 relative luminance / contrast ──────────────────────────────────
@@ -137,29 +137,6 @@ describe("Nexis theme set — contrast ramp", () => {
   });
 });
 
-describe("community themes", () => {
-  it("are all credited to their author", () => {
-    for (const t of listCommunityThemes()) {
-      expect(t.author, `${t.id} has no author`).toBeTruthy();
-    }
-  });
-
-  // These are held to WCAG AA (4.5), not the Nexis ramp's 11. They are their
-  // authors' palettes and we ship them as designed — Rosé Pine Dawn, for one,
-  // sits at ~6.7 by intent. AA is the floor below which we would not ship a
-  // palette at all; above it, the author's call stands.
-  it("stay readable even though they don't follow the Nexis ramp", () => {
-    for (const t of listCommunityThemes()) {
-      for (const mode of MODES) {
-        const c = variantOf(t, mode)?.colors;
-        if (!c?.background || !c.foreground) continue;
-        expect(contrast(c.foreground, c.background), `${t.id}/${mode}`)
-          .toBeGreaterThanOrEqual(4.5);
-      }
-    }
-  });
-});
-
 describe("theme registry", () => {
   it("has a folder colour for every builtin theme", () => {
     for (const t of listBuiltinThemes()) {
@@ -175,8 +152,6 @@ describe("theme registry", () => {
     }
   });
 
-  // Community entries deliberately diverge (Tokyo Night's `primary` is a washed
-  // lavender; its folder colour is the blue) — only the Nexis set is pinned.
   it("keeps each Nexis folder colour equal to that theme's primary", () => {
     for (const t of listNexisThemes()) {
       if (t.id === "nexis-default") continue;
@@ -188,7 +163,7 @@ describe("theme registry", () => {
   });
 
   it("migrates every retired theme id onto a theme that still exists", () => {
-    for (const old of ["claude", "caffeine", "tide", "sage"]) {
+    for (const old of Object.keys(RETIRED)) {
       const next = migrateThemeId(old);
       expect(next, `${old} was not migrated`).not.toBe(old);
       expect(getBuiltinTheme(next), `${old} -> ${next} does not exist`)

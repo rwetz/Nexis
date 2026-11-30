@@ -56,36 +56,113 @@ export function isContrastPref(value: unknown): value is ContrastPref {
 
 export const DEFAULT_THEME_ID = "nexis-default";
 
-export type BackgroundKind = "none" | "image" | "animated";
+/** What sits under the UI as a picture. Builds before the overlay effects
+ *  were split out also stored `"animated"` here; `loadPreferences` reads that
+ *  as `"none"` and carries the effect over into `overlayEffect`. */
+export type BackgroundKind = "none" | "image";
 
-export type AnimatedBgId = "aurora" | "particles" | "threads";
+export type AnimatedBgId =
+  | "aurora"
+  | "particles"
+  | "threads"
+  | "nebula"
+  | "waves"
+  | "grid"
+  | "embers";
 
 /**
- * Backgrounds for the welcome screen.
+ * The background: what the welcome screen shows, and, with glass on, what
+ * every pane between the title bar and the status bar is glass over.
  *
- * Deliberately separate from {@link AnimatedBgId}: the app-wide background
- * sits behind every pane at low opacity and has to stay out of the way of
- * work, while the welcome screen is the one place Nexis is allowed to be
- * scenery.
- *
- * Two ship with the app (Ward, the brand's ASCII motion, and Dark Veil). The
- * rest are downloaded from the background library (rwetz/nexis-backgrounds,
+ * Two scenes ship with the app (Ward, the brand's ASCII motion, and Dark
+ * Veil). `"image"` is the user's own picture (`backgroundImageId`). The rest
+ * are downloaded from the background library (rwetz/nexis-backgrounds,
  * `src/modules/welcome/backgroundLibrary.ts`) and named `lib:<id>`.
+ *
+ * Overlay effects ({@link AnimatedBgId}) are a separate thing: they draw over
+ * the whole window, not behind it.
  */
-export type BuiltinWelcomeBgId = "ward" | "darkveil";
-export type WelcomeBgId = BuiltinWelcomeBgId | `lib:${string}`;
+/** The built-ins that are React Bits backgrounds (`reactBitsScenes.tsx`). */
+export type SceneWelcomeBgId =
+  | "silk"
+  | "threads"
+  | "plasma"
+  | "plasmawave"
+  | "beams"
+  | "floatinglines"
+  | "gradientblinds"
+  | "grainient"
+  | "prismaticburst"
+  | "pixelblast"
+  | "dither"
+  | "faultyterminal"
+  | "crtwarp"
+  | "holomosaic"
+  | "patternwaves"
+  | "microslats"
+  | "ghostfibers"
+  | "slicedwaves"
+  | "acidsquares"
+  | "ferrofluid";
+export type BuiltinWelcomeBgId = "ward" | "darkveil" | SceneWelcomeBgId;
+export type WelcomeBgId = BuiltinWelcomeBgId | "image" | `lib:${string}`;
+
+export const SCENE_WELCOME_BGS: readonly SceneWelcomeBgId[] = [
+  "silk",
+  "threads",
+  "plasma",
+  "plasmawave",
+  "beams",
+  "floatinglines",
+  "gradientblinds",
+  "grainient",
+  "prismaticburst",
+  "pixelblast",
+  "dither",
+  "faultyterminal",
+  "crtwarp",
+  "holomosaic",
+  "patternwaves",
+  "microslats",
+  "ghostfibers",
+  "slicedwaves",
+  "acidsquares",
+  "ferrofluid",
+];
+export const isSceneWelcomeBg = (v: unknown): v is SceneWelcomeBgId =>
+  SCENE_WELCOME_BGS.includes(v as SceneWelcomeBgId);
 
 /** Built-ins, in rotation and picker order. Library ones follow them. */
-export const WELCOME_BG_ORDER: readonly BuiltinWelcomeBgId[] = ["ward", "darkveil"];
+export const WELCOME_BG_ORDER: readonly BuiltinWelcomeBgId[] = ["ward", "darkveil", ...SCENE_WELCOME_BGS];
 
 export const WELCOME_BG_LABELS: Record<BuiltinWelcomeBgId, string> = {
   ward: "Ward",
   darkveil: "Dark Veil",
+  silk: "Silk",
+  threads: "Threads",
+  plasma: "Plasma",
+  plasmawave: "Plasma Wave",
+  beams: "Beams",
+  floatinglines: "Floating Lines",
+  gradientblinds: "Gradient Blinds",
+  grainient: "Grainient",
+  prismaticburst: "Prismatic Burst",
+  pixelblast: "Pixel Blast",
+  dither: "Dither",
+  faultyterminal: "Faulty Terminal",
+  crtwarp: "CRT Warp",
+  holomosaic: "Holo Mosaic",
+  patternwaves: "Pattern Waves",
+  microslats: "Micro Slats",
+  ghostfibers: "Ghost Fibers",
+  slicedwaves: "Sliced Waves",
+  acidsquares: "Acid Squares",
+  ferrofluid: "Ferrofluid",
 };
 
 /** A value the preference may hold: a built-in, or a library background. */
 export function isWelcomeBgId(v: unknown): v is WelcomeBgId {
-  return WELCOME_BG_ORDER.includes(v as BuiltinWelcomeBgId) || isLibraryPrefId(v);
+  return WELCOME_BG_ORDER.includes(v as BuiltinWelcomeBgId) || v === "image" || isLibraryPrefId(v);
 }
 
 /**
@@ -94,6 +171,8 @@ export function isWelcomeBgId(v: unknown): v is WelcomeBgId {
  * in the list (an uninstalled background) restarts at the first.
  */
 export function nextWelcomeBg(current: WelcomeBgId, installed: readonly WelcomeBgId[] = []): WelcomeBgId {
+  // Your own picture is a deliberate choice, not a stop on the tour.
+  if (current === "image") return current;
   const all: WelcomeBgId[] = [...WELCOME_BG_ORDER, ...installed];
   const idx = all.indexOf(current);
   return all[(idx + 1) % all.length];
@@ -183,12 +262,28 @@ export type Preferences = {
   contrast: ContrastPref;
   backgroundKind: BackgroundKind;
   backgroundImageId: string | null;
-  backgroundAnimatedId: AnimatedBgId | null;
-  /** Which background the welcome screen shows. */
+  /** An animated effect drawn over the whole window, independent of the
+   *  background image (both can be on). `null` is off. */
+  overlayEffect: AnimatedBgId | null;
+  /** 0..1, halved on render like the background image (BG_OPACITY_RENDER_FACTOR). */
+  overlayEffectStrength: number;
+  /** Three `#rrggbb` colours for the effect, or `null` to follow the theme. */
+  overlayEffectColors: [string, string, string] | null;
+  /** The background (see {@link WelcomeBgId}): the welcome screen, and what
+   *  the panes are glass over when glass is on. */
   welcomeBackgroundId: WelcomeBgId;
+  /** The sidebar's own background, or `null` to share the main one. */
+  sidebarBackgroundId: WelcomeBgId | null;
+  /** The picture `sidebarBackgroundId: "image"` shows (bgImageStore id). */
+  sidebarBackgroundImageId: string | null;
+  /** The colour Tinted glass is tinted with, `#rrggbb`, or `null` for the
+   *  theme's accent. */
+  glassTintColor: string | null;
   /** Advance `welcomeBackgroundId` one step through WELCOME_BG_ORDER each
    * time the welcome screen is shown, so it rotates as you use the app. */
   welcomeBackgroundCycle: boolean;
+  glassChrome: "off" | "clear" | "regular" | "frosted" | "tinted";
+  glassTint: number;
   backgroundOpacity: number;
   backgroundBlur: number;
   defaultModelId: ModelId;
@@ -232,6 +327,8 @@ export type Preferences = {
   terminalScrollback: number;
   lastWslDistro: string | null;
   zoomLevel: number;
+  /** Size the UI to the screen instead of using `zoomLevel` (see autoZoomFor). */
+  zoomAuto: boolean;
   shortcuts: Record<ShortcutId, KeyBinding[]>;
   terminalEnvVars: Record<string, string>;
   formatters: Record<FormatterLanguage, FormatterConfig>;
@@ -308,9 +405,19 @@ const KEY_RAINBOW_ACCENT = "rainbowAccent";
 const KEY_CONTRAST = "contrast";
 const KEY_BG_KIND = "backgroundKind";
 const KEY_BG_IMAGE_ID = "backgroundImageId";
+/** Legacy: the effect id while effects shared `backgroundKind`. Read once to
+ *  migrate into KEY_OVERLAY_EFFECT, never written. */
 const KEY_BG_ANIMATED_ID = "backgroundAnimatedId";
+const KEY_OVERLAY_EFFECT = "overlayEffect";
+const KEY_OVERLAY_EFFECT_STRENGTH = "overlayEffectStrength";
+const KEY_OVERLAY_EFFECT_COLORS = "overlayEffectColors";
 const KEY_WELCOME_BG = "welcomeBackgroundId";
 const KEY_WELCOME_BG_CYCLE = "welcomeBackgroundCycle";
+const KEY_SIDEBAR_BG = "sidebarBackgroundId";
+const KEY_SIDEBAR_BG_IMAGE_ID = "sidebarBackgroundImageId";
+const KEY_GLASS_TINT_COLOR = "glassTintColor";
+const KEY_GLASS_CHROME = "glassChrome";
+const KEY_GLASS_TINT = "glassTint";
 const KEY_BG_OPACITY = "backgroundOpacity";
 const KEY_BG_BLUR = "backgroundBlur";
 const KEY_DEFAULT_MODEL = "defaultModelId";
@@ -351,6 +458,7 @@ const KEY_DEFAULT_SHELL_PATH = "defaultShellPath";
 const KEY_TERMINAL_SCROLLBACK = "terminalScrollback";
 const KEY_LAST_WSL_DISTRO = "lastWslDistro";
 const KEY_ZOOM_LEVEL = "zoomLevel";
+const KEY_ZOOM_AUTO = "zoomAuto";
 const KEY_SHORTCUTS = "shortcuts";
 const KEY_TERMINAL_ENV_VARS = "terminalEnvVars";
 const KEY_FORMATTERS = "formatters";
@@ -413,9 +521,16 @@ export const DEFAULT_PREFERENCES: Preferences = {
   contrast: "system",
   backgroundKind: "none",
   backgroundImageId: null,
-  backgroundAnimatedId: null,
+  overlayEffect: null,
+  overlayEffectStrength: 0.5,
+  overlayEffectColors: null,
   welcomeBackgroundId: "ward",
-  welcomeBackgroundCycle: true,
+  welcomeBackgroundCycle: false,
+  sidebarBackgroundId: null,
+  sidebarBackgroundImageId: null,
+  glassTintColor: null,
+  glassChrome: "off",
+  glassTint: 0,
   backgroundOpacity: 0.5,
   backgroundBlur: 0,
   defaultModelId: DEFAULT_MODEL_ID,
@@ -455,6 +570,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   terminalScrollback: TERMINAL_SCROLLBACK_DEFAULT,
   lastWslDistro: null,
   zoomLevel: 1.0,
+  zoomAuto: true,
   shortcuts: {} as Record<ShortcutId, KeyBinding[]>,
   terminalEnvVars: {},
   formatters: DEFAULT_FORMATTERS,
@@ -522,6 +638,24 @@ export async function loadPreferences(): Promise<Preferences> {
   const entries = await store.entries();
   const map = new Map<string, unknown>(entries);
   const get = <T>(k: string): T | undefined => map.get(k) as T | undefined;
+  const overlay = readOverlayEffect(get);
+  // The carry-over from `backgroundKind: "animated"` only holds while that key
+  // still says so; choosing an image would end it and lose the effect on the
+  // next launch. Write it down the first time it is read.
+  if (get(KEY_OVERLAY_EFFECT) === undefined && overlay.overlayEffect !== null) {
+    void writePref(KEY_OVERLAY_EFFECT, overlay.overlayEffect);
+    void writePref(KEY_OVERLAY_EFFECT_STRENGTH, overlay.overlayEffectStrength);
+  }
+  // The background image used to be a faint layer over the whole window,
+  // switched on by `backgroundKind: "image"`. It is one of the backgrounds
+  // now: carry the choice over once, then retire the old switch.
+  const legacyImage = get(KEY_BG_KIND) === "image" && !!get<string | null>(KEY_BG_IMAGE_ID);
+  if (legacyImage) {
+    void writePref(KEY_WELCOME_BG, "image");
+    void writePref(KEY_BG_KIND, "none");
+  }
+  const storedBg = legacyImage ? "image" : get<WelcomeBgId>(KEY_WELCOME_BG);
+  const storedSidebarBg = get<unknown>(KEY_SIDEBAR_BG);
   return {
     theme: get<ThemePref>(KEY_THEME) ?? DEFAULT_PREFERENCES.theme,
     themeId: get<string>(KEY_THEME_ID) ?? DEFAULT_PREFERENCES.themeId,
@@ -530,23 +664,27 @@ export async function loadPreferences(): Promise<Preferences> {
     contrast: isContrastPref(get(KEY_CONTRAST))
       ? (get(KEY_CONTRAST) as ContrastPref)
       : DEFAULT_PREFERENCES.contrast,
-    backgroundKind:
-      get<BackgroundKind>(KEY_BG_KIND) ?? DEFAULT_PREFERENCES.backgroundKind,
+    backgroundKind: "none",
     backgroundImageId:
       get<string | null>(KEY_BG_IMAGE_ID) ??
       DEFAULT_PREFERENCES.backgroundImageId,
-    backgroundAnimatedId:
-      get<AnimatedBgId | null>(KEY_BG_ANIMATED_ID) ??
-      DEFAULT_PREFERENCES.backgroundAnimatedId,
+    ...overlay,
+    overlayEffectColors: parseEffectColors(get(KEY_OVERLAY_EFFECT_COLORS)),
     // A value stored by an earlier build may name a background that no
     // longer exists ("dotgrid"). Falling through to the default beats
     // rendering nothing at all.
-    welcomeBackgroundId: isWelcomeBgId(get<WelcomeBgId>(KEY_WELCOME_BG))
-      ? (get<WelcomeBgId>(KEY_WELCOME_BG) as WelcomeBgId)
+    welcomeBackgroundId: isWelcomeBgId(storedBg)
+      ? storedBg
       : DEFAULT_PREFERENCES.welcomeBackgroundId,
+    sidebarBackgroundId: isWelcomeBgId(storedSidebarBg) ? storedSidebarBg : null,
+    sidebarBackgroundImageId:
+      get<string | null>(KEY_SIDEBAR_BG_IMAGE_ID) ?? null,
+    glassTintColor: parseHexColor(get(KEY_GLASS_TINT_COLOR)),
     welcomeBackgroundCycle:
       get<boolean>(KEY_WELCOME_BG_CYCLE) ??
       DEFAULT_PREFERENCES.welcomeBackgroundCycle,
+    glassChrome: (["off", "clear", "regular", "frosted", "tinted"] as const).find((v) => v === get(KEY_GLASS_CHROME)) ?? "off",
+    glassTint: clampBgOpacity(get<number>(KEY_GLASS_TINT) ?? 0),
     backgroundOpacity: clampBgOpacity(
       get<number>(KEY_BG_OPACITY) ?? DEFAULT_PREFERENCES.backgroundOpacity,
     ),
@@ -645,6 +783,9 @@ export async function loadPreferences(): Promise<Preferences> {
       get<string | null>(KEY_LAST_WSL_DISTRO) ??
       DEFAULT_PREFERENCES.lastWslDistro,
     zoomLevel: get<number>(KEY_ZOOM_LEVEL) ?? DEFAULT_PREFERENCES.zoomLevel,
+    // On for a fresh install; off for anyone who already picked a zoom, so an
+    // update never overrides a size they chose by hand.
+    zoomAuto: get<boolean>(KEY_ZOOM_AUTO) ?? get(KEY_ZOOM_LEVEL) === undefined,
     shortcuts:
       get<Record<ShortcutId, KeyBinding[]>>(KEY_SHORTCUTS) ??
       DEFAULT_PREFERENCES.shortcuts,
@@ -777,8 +918,79 @@ export async function setBackgroundImageId(value: string | null): Promise<void> 
   await writePref(KEY_BG_IMAGE_ID, value);
 }
 
-export async function setBackgroundAnimatedId(value: AnimatedBgId | null): Promise<void> {
-  await writePref(KEY_BG_ANIMATED_ID, value);
+export async function setOverlayEffect(value: AnimatedBgId | null): Promise<void> {
+  await writePref(KEY_OVERLAY_EFFECT, value);
+}
+
+export async function setOverlayEffectStrength(value: number): Promise<void> {
+  await writePref(KEY_OVERLAY_EFFECT_STRENGTH, clampBgOpacity(value));
+}
+
+export async function setOverlayEffectColors(
+  value: [string, string, string] | null,
+): Promise<void> {
+  await writePref(KEY_OVERLAY_EFFECT_COLORS, value ? parseEffectColors(value) : null);
+}
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** One `#rrggbb` string (lowercased), or null for anything else. */
+export function parseHexColor(v: unknown): string | null {
+  return typeof v === "string" && HEX.test(v) ? v.toLowerCase() : null;
+}
+
+/** Three `#rrggbb` strings, or null for anything else (follow the theme). */
+export function parseEffectColors(v: unknown): [string, string, string] | null {
+  if (!Array.isArray(v) || v.length !== 3) return null;
+  if (!v.every((c) => typeof c === "string" && HEX.test(c))) return null;
+  return [v[0].toLowerCase(), v[1].toLowerCase(), v[2].toLowerCase()];
+}
+
+export const ANIMATED_BG_IDS: readonly AnimatedBgId[] = [
+  "aurora",
+  "particles",
+  "threads",
+  "nebula",
+  "waves",
+  "grid",
+  "embers",
+];
+const isAnimatedBgId = (v: unknown): v is AnimatedBgId =>
+  ANIMATED_BG_IDS.includes(v as AnimatedBgId);
+
+/**
+ * The overlay effect, migrating the pre-split shape on the fly. Until an
+ * effect has been chosen with the new setting, a stored
+ * `backgroundKind: "animated"` still means "this effect is on", at the
+ * strength the shared opacity slider had. `loadPreferences` then persists
+ * the carried-over values, so later changes to `backgroundKind` cannot undo it.
+ */
+export function readOverlayEffect(
+  get: <T>(k: string) => T | undefined,
+): Pick<Preferences, "overlayEffect" | "overlayEffectStrength"> {
+  const stored = get<unknown>(KEY_OVERLAY_EFFECT);
+  if (stored !== undefined) {
+    return {
+      overlayEffect: isAnimatedBgId(stored) ? stored : null,
+      overlayEffectStrength: clampBgOpacity(
+        get<number>(KEY_OVERLAY_EFFECT_STRENGTH) ??
+          DEFAULT_PREFERENCES.overlayEffectStrength,
+      ),
+    };
+  }
+  if (get(KEY_BG_KIND) === "animated") {
+    const legacy = get<unknown>(KEY_BG_ANIMATED_ID);
+    return {
+      overlayEffect: isAnimatedBgId(legacy) ? legacy : "aurora",
+      overlayEffectStrength: clampBgOpacity(
+        get<number>(KEY_BG_OPACITY) ?? DEFAULT_PREFERENCES.overlayEffectStrength,
+      ),
+    };
+  }
+  return {
+    overlayEffect: null,
+    overlayEffectStrength: DEFAULT_PREFERENCES.overlayEffectStrength,
+  };
 }
 
 export async function setWelcomeBackgroundId(value: WelcomeBgId): Promise<void> {
@@ -789,7 +1001,27 @@ export async function setWelcomeBackgroundCycle(value: boolean): Promise<void> {
   await writePref(KEY_WELCOME_BG_CYCLE, value);
 }
 
+export async function setSidebarBackgroundId(value: WelcomeBgId | null): Promise<void> {
+  await writePref(KEY_SIDEBAR_BG, value);
+}
 
+export async function setSidebarBackgroundImageId(value: string | null): Promise<void> {
+  await writePref(KEY_SIDEBAR_BG_IMAGE_ID, value);
+}
+
+export async function setGlassTintColor(value: string | null): Promise<void> {
+  await writePref(KEY_GLASS_TINT_COLOR, parseHexColor(value));
+}
+
+
+
+export async function setGlassChrome(value: Preferences["glassChrome"]): Promise<void> {
+  await writePref(KEY_GLASS_CHROME, value);
+}
+
+export async function setGlassTint(value: number): Promise<void> {
+  await writePref(KEY_GLASS_TINT, clampBgOpacity(value));
+}
 
 export async function setBackgroundOpacity(value: number): Promise<void> {
   await writePref(KEY_BG_OPACITY, clampBgOpacity(value));
@@ -988,6 +1220,27 @@ export async function setZoomLevel(value: number): Promise<void> {
   await writePref(KEY_ZOOM_LEVEL, value);
 }
 
+export async function setZoomAuto(value: boolean): Promise<void> {
+  await writePref(KEY_ZOOM_AUTO, value);
+}
+
+/** The screen width (CSS px) that auto zoom treats as "100%". */
+export const AUTO_ZOOM_BASE_WIDTH = 2560;
+
+/**
+ * The zoom that fits a screen `screenCssWidth` CSS pixels wide: the UI is
+ * sized as if the screen were at most 2560 px wide. A 4K screen at 100% OS
+ * scaling (3840 CSS px) gets 150%; the same screen at 150% OS scaling already
+ * reports 2560 and gets 100%, so OS scaling is never applied twice. Smaller
+ * screens stay at 100%; it never goes past 200%. Snapped to 5% steps.
+ */
+export function autoZoomFor(screenCssWidth: number): number {
+  if (!Number.isFinite(screenCssWidth) || screenCssWidth <= 0) return 1;
+  const raw = screenCssWidth / AUTO_ZOOM_BASE_WIDTH;
+  const snapped = Math.round(raw * 20) / 20;
+  return Math.min(2, Math.max(1, snapped));
+}
+
 export async function setShortcuts(
   value: Record<ShortcutId, KeyBinding[]> | {},
 ): Promise<void> {
@@ -1123,9 +1376,16 @@ export async function onPreferencesChange(
     [KEY_CONTRAST]: "contrast",
     [KEY_BG_KIND]: "backgroundKind",
     [KEY_BG_IMAGE_ID]: "backgroundImageId",
-    [KEY_BG_ANIMATED_ID]: "backgroundAnimatedId",
+    [KEY_OVERLAY_EFFECT]: "overlayEffect",
+    [KEY_OVERLAY_EFFECT_STRENGTH]: "overlayEffectStrength",
+    [KEY_OVERLAY_EFFECT_COLORS]: "overlayEffectColors",
     [KEY_WELCOME_BG]: "welcomeBackgroundId",
     [KEY_WELCOME_BG_CYCLE]: "welcomeBackgroundCycle",
+    [KEY_SIDEBAR_BG]: "sidebarBackgroundId",
+    [KEY_SIDEBAR_BG_IMAGE_ID]: "sidebarBackgroundImageId",
+    [KEY_GLASS_TINT_COLOR]: "glassTintColor",
+    [KEY_GLASS_CHROME]: "glassChrome",
+    [KEY_GLASS_TINT]: "glassTint",
     [KEY_BG_OPACITY]: "backgroundOpacity",
     [KEY_BG_BLUR]: "backgroundBlur",
     [KEY_DEFAULT_MODEL]: "defaultModelId",
@@ -1165,6 +1425,7 @@ export async function onPreferencesChange(
     [KEY_TERMINAL_SCROLLBACK]: "terminalScrollback",
     [KEY_LAST_WSL_DISTRO]: "lastWslDistro",
     [KEY_ZOOM_LEVEL]: "zoomLevel",
+    [KEY_ZOOM_AUTO]: "zoomAuto",
     [KEY_SHORTCUTS]: "shortcuts",
     [KEY_TERMINAL_ENV_VARS]: "terminalEnvVars",
     [KEY_TERMINAL_SUGGESTIONS]: "terminalSuggestionsEnabled",

@@ -9,7 +9,7 @@ import "@/test/dom";
 import { installTauriStub } from "@/test/tauri-stub";
 import { useSettingsDialogStore } from "@/modules/settings/settingsDialogStore";
 import { ThemeProvider } from "@/modules/theme/ThemeProvider";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test } from "vitest";
 import { SettingsDialog } from "./SettingsDialog";
@@ -24,10 +24,13 @@ const activeSectionTitle = () =>
 const navItem = (name: string) =>
   within(nav()).getByRole("button", { name });
 
-const navItemNames = () =>
+/** Section items only: the search field's own Clear button is not one. */
+const navButtons = () =>
   within(nav())
-    .getAllByRole("button")
-    .map((b) => b.textContent?.trim());
+    .queryAllByRole("button")
+    .filter((b) => b.getAttribute("aria-label") !== "Clear search");
+
+const navItemNames = () => navButtons().map((b) => b.textContent?.trim());
 
 async function renderOpen() {
   useSettingsDialogStore.setState({ isOpen: true, activeTab: "general" });
@@ -128,7 +131,7 @@ describe("search", () => {
   test("shows an empty state when nothing matches", async () => {
     const { user, search } = await renderOpen();
     await user.type(search, "zzzznotasetting");
-    expect(within(nav()).queryAllByRole("button")).toHaveLength(0);
+    expect(navButtons()).toHaveLength(0);
     expect(screen.getByText(/No settings match/)).toBeInTheDocument();
   });
 
@@ -139,6 +142,65 @@ describe("search", () => {
     await user.type(search, "formatters");
     expect(navItemNames()).toEqual(["Formatters"]);
     expect(activeSectionTitle()).toBe("General");
+  });
+});
+
+describe("searching individual settings", () => {
+  const options = () => screen.queryAllByRole("option");
+
+  test("lists matching settings above the sections, with where they live", async () => {
+    const { user, search } = await renderOpen();
+    await user.type(search, "tint");
+    const hit = options().find((o) => o.textContent?.includes("Glass tint"));
+    expect(hit).toBeDefined();
+    expect(hit).toHaveTextContent("Themes · Glass");
+    expect(search).toHaveAttribute("aria-expanded", "true");
+  });
+
+  test("Enter opens the top setting's page and highlights the setting", async () => {
+    const { user, search } = await renderOpen();
+    await user.type(search, "sidebar background");
+    await user.keyboard("{Enter}");
+    expect(activeSectionTitle()).toBe("Themes");
+    await waitFor(() =>
+      expect(document.querySelector('[data-setting-id="sidebar-background"]')).toHaveAttribute(
+        "data-search-flash",
+      ),
+    );
+  });
+
+  test("the arrow keys move the highlight, and Enter follows it", async () => {
+    const { user, search } = await renderOpen();
+    await user.type(search, "scrollback");
+    const first = options()[0];
+    expect(first).toHaveAttribute("aria-selected", "true");
+    expect(search).toHaveAttribute("aria-activedescendant", first.id);
+
+    await user.keyboard("{ArrowDown}");
+    expect(options()[1]).toHaveAttribute("aria-selected", "true");
+    expect(first).toHaveAttribute("aria-selected", "false");
+
+    await user.keyboard("{ArrowUp}{ArrowUp}");
+    // Wraps from the first result to the last, which is a section here.
+    expect(options().every((o) => o.getAttribute("aria-selected") === "false")).toBe(true);
+    await user.keyboard("{Enter}");
+    expect(activeSectionTitle()).toBe("General");
+  });
+
+  test("clicking a hit jumps to it", async () => {
+    const { user, search } = await renderOpen();
+    await user.type(search, "cycle");
+    await user.click(screen.getByRole("option", { name: /Cycle backgrounds/ }));
+    expect(activeSectionTitle()).toBe("Themes");
+  });
+
+  test("the clear button empties the query and keeps focus in the field", async () => {
+    const { user, search } = await renderOpen();
+    await user.type(search, "glass");
+    await user.click(within(nav()).getByRole("button", { name: "Clear search" }));
+    expect(search).toHaveValue("");
+    expect(search).toHaveFocus();
+    expect(options()).toHaveLength(0);
   });
 });
 

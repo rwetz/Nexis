@@ -51,11 +51,16 @@ export function ToolWindowShell({ tool }: { tool: ToolWindowContribution }) {
   }, [opens]);
 
   return (
-    <ThemeProvider>
+    // Sub-app windows show the real desktop (or Nexis) through OS acrylic,
+    // not a backdrop of their own.
+    <ThemeProvider glassBackdrop="os">
       <TooltipProvider>
-        <div ref={shellRef} className="nexis-window-enter relative flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+        <div ref={shellRef} data-app-shell className="nexis-window-enter relative flex h-dvh flex-col overflow-hidden bg-background text-foreground">
           <WindowResizeEdges />
           <header
+            // The title-bar slot is what glass.css turns into lit chrome, the
+            // same as the main window's header.
+            data-slot="title-bar"
             data-tauri-drag-region
             onDoubleClick={leaveFullscreenOnDoubleClick}
             style={{ height: featured ? TITLE_BAR_HEIGHT.featured : TITLE_BAR_HEIGHT.standard }}

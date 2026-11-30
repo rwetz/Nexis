@@ -1,5 +1,5 @@
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
-import { currentMonitor } from "@tauri-apps/api/window";
+import { currentMonitor, Effect, getCurrentWindow } from "@tauri-apps/api/window";
 import { defineCommand } from "./ipc";
 import { Lifetime } from "./lifetime";
 import { hostIpc } from "./tauri";
@@ -88,4 +88,35 @@ const windowTrafficLights = defineCommand<{ x: number; y: number }, void>(
  * keeps them there and leaves them alone in native fullscreen. */
 export function placeTrafficLights(x: number, y: number): Promise<void> {
   return hostIpc.call(windowTrafficLights, { x, y });
+}
+
+/**
+ * Real window glass for a sub-app window (Vellum, Pulse, Atlas, ...): Windows
+ * acrylic, so the window blurs whatever is actually behind it, Nexis or the
+ * desktop, the way Windows Terminal's acrylic does. The window must have been
+ * created `transparent` (toolWindow.ts does that off macOS). Call it on
+ * Windows only; outside Tauri, or if the OS refuses, it resolves without
+ * doing anything.
+ */
+export async function setWindowAcrylic(on: boolean): Promise<void> {
+  try {
+    const win = getCurrentWindow();
+    if (on) await win.setEffects({ effects: [Effect.Acrylic] });
+    else await win.clearEffects();
+  } catch {
+    /* not in Tauri, or the OS refused: the window just stays as it is */
+  }
+}
+
+/**
+ * Set this window's own light/dark theme. Windows draws acrylic in the
+ * window's theme, so a sub-app left on the system default could show light,
+ * milky acrylic behind a dark page. Needs `core:window:allow-set-theme`.
+ */
+export async function setWindowTheme(mode: "light" | "dark"): Promise<void> {
+  try {
+    await getCurrentWindow().setTheme(mode);
+  } catch {
+    /* not in Tauri, or not permitted: acrylic follows the system theme */
+  }
 }

@@ -685,7 +685,7 @@ export function useTerminalSession({
   }, [leafId, container]);
 
   const fontSize = usePreferencesStore((p) => p.terminalFontSize);
-  const zoomLevel = usePreferencesStore((p) => p.zoomLevel);
+  const zoomLevel = usePreferencesStore((p) => p.appZoom);
   useEffect(() => {
     applyFontSize(Math.max(4, Math.round(fontSize * zoomLevel)));
   }, [fontSize, zoomLevel]);

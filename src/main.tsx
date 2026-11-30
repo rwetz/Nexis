@@ -31,7 +31,7 @@ import { QUICK_TERMINAL_LABEL } from "@/modules/window/quickTerminalConfig";
 import ReactDOM from "react-dom/client";
 import App from "./app/App";
 import { initLaunchDir } from "./lib/launchDir";
-import { IS_LINUX, USE_CUSTOM_WINDOW_CONTROLS } from "./lib/platform";
+import { IS_LINUX, IS_WINDOWS, USE_CUSTOM_WINDOW_CONTROLS } from "./lib/platform";
 import { useWorkspaceEnvStore } from "./platform/workspaces";
 import { setLastWslDistro } from "./modules/settings/store";
 
@@ -51,6 +51,9 @@ if (USE_CUSTOM_WINDOW_CONTROLS) {
 // the Linux-only blur drop off this attribute. See the [data-os="linux"] rule.
 if (IS_LINUX) {
   document.documentElement.dataset.os = "linux";
+} else if (IS_WINDOWS) {
+  // Sub-app windows on Windows are rounded by DWM, not by CSS (globals.css).
+  document.documentElement.dataset.os = "windows";
 }
 
 // Seed before first paint so default tab mounts at target cwd (no flicker).

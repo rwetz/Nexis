@@ -62,6 +62,9 @@ import {
 import { RainbowDefs } from "./RainbowDefs";
 import { installRainbowAccent } from "./rainbowAccent";
 import { SurfaceLayer } from "./SurfaceLayer";
+import { usePreferencesStore } from "@/modules/settings/preferences";
+import { IS_WINDOWS } from "@/lib/platform";
+import { setWindowAcrylic, setWindowTheme } from "@/platform/windows";
 import { getBuiltinTheme, getDefaultTheme, migrateThemeId } from "./themes";
 import type { Theme } from "./types";
 
@@ -71,6 +74,14 @@ export type ThemeModePref = ThemePref;
 type ThemeProviderProps = {
   children: React.ReactNode;
   defaultMode?: ThemePref;
+  /**
+   * What this window shows through its glass. `"scene"` (a main Nexis
+   * window): its panes are glass over the background App draws between the
+   * title bar and the status bar (MainBackground). `"os"` (a sub-app window
+   * such as Vellum): it draws nothing and asks the OS for acrylic, so it
+   * blurs whatever is really behind the window, Nexis or the desktop.
+   */
+  glassBackdrop?: "scene" | "os";
 };
 
 type ThemeProviderState = {
@@ -138,7 +149,44 @@ function resolveTheme(id: string, custom: Theme[]): Theme {
   return custom.find((t) => t.id === id) ?? getBuiltinTheme(id) ?? getDefaultTheme();
 }
 
-export function ThemeProvider({ children, defaultMode = "system" }: ThemeProviderProps) {
+export function ThemeProvider({
+  children,
+  defaultMode = "system",
+  glassBackdrop = "scene",
+}: ThemeProviderProps) {
+  const initPreferences = usePreferencesStore((s) => s.init);
+  useEffect(() => {
+    void initPreferences();
+  }, [initPreferences]);
+  const glassChrome = usePreferencesStore((s) => s.glassChrome);
+  const glassTintColor = usePreferencesStore((s) => s.glassTintColor);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (glassChrome === "off") root.removeAttribute("data-glass-chrome");
+    else root.setAttribute("data-glass-chrome", glassChrome);
+    // Each glass style is its own opacity; the old opacity slider's value
+    // (`glassTint`) is no longer applied.
+    root.style.setProperty("--glass-user-tint", "0");
+    root.setAttribute("data-glass-window", glassBackdrop);
+    return () => {
+      root.removeAttribute("data-glass-chrome");
+      root.removeAttribute("data-glass-window");
+      root.style.removeProperty("--glass-user-tint");
+    };
+  }, [glassChrome, glassBackdrop]);
+  // What Tinted glass is tinted with: the user's colour, or the theme accent.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (glassTintColor) root.style.setProperty("--nexis-glass-tint", glassTintColor);
+    else root.style.removeProperty("--nexis-glass-tint");
+  }, [glassTintColor]);
+  // Sub-app windows get real acrylic while glass is on, and lose it when it
+  // goes off (a cleared effect leaves the transparent window showing through
+  // its opaque shell, i.e. a normal window).
+  useEffect(() => {
+    if (glassBackdrop !== "os" || !IS_WINDOWS) return;
+    void setWindowAcrylic(glassChrome !== "off");
+  }, [glassBackdrop, glassChrome]);
   const [mode, setModeState] = useState<ThemePref>(() => readFastMode(defaultMode));
   const [themeId, setThemeIdState] = useState<string>(() => readFastThemeId());
   const [customThemes, setCustomThemes] = useState<Theme[]>([]);
@@ -213,6 +261,14 @@ export function ThemeProvider({ children, defaultMode = "system" }: ThemeProvide
     root.classList.add(resolvedMode);
     setPaletteEpoch((n) => n + 1);
   }, [resolvedMode]);
+
+  // OS acrylic takes its tint from the window's own light/dark setting, not
+  // the page: a sub-app left on the system default came out as milky light
+  // acrylic under a dark theme. Keep the window's theme on the app's mode.
+  useEffect(() => {
+    if (glassBackdrop !== "os" || !IS_WINDOWS) return;
+    void setWindowTheme(resolvedMode);
+  }, [glassBackdrop, resolvedMode]);
 
   // See `paletteEpoch` on ThemeProviderState.
   const [paletteEpoch, setPaletteEpoch] = useState(0);

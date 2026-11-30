@@ -39,6 +39,7 @@ import { OrbSection } from "./sections/OrbSection";
 import { PrivacySection } from "./sections/PrivacySection";
 import { ShortcutsSection } from "./sections/ShortcutsSection";
 import { ThemesSection } from "./sections/ThemesSection";
+import { type SettingEntry, searchSettings, splitMatch } from "./settingsIndex";
 
 type TabDef = {
   id: SettingsTab;
@@ -81,7 +82,7 @@ const TAB_GROUPS: TabGroup[] = [
         icon: "theme",
         component: ThemesSection,
         keywords:
-          "theme colors palette appearance dark light community themes your themes halcyon meridian cinder aurelian thicket vermillion hotwire tangerine sulfur acid absinthe cyanotype glacier ultramarine ultraviolet synthwave",
+          "theme colors palette glass translucent frosted tint wallpaper background welcome appearance dark light your themes halcyon meridian cinder aurelian thicket vermillion hotwire tangerine sulfur acid absinthe cyanotype glacier ultramarine ultraviolet synthwave",
       },
       {
         id: "privacy",
@@ -163,6 +164,14 @@ const TAB_GROUPS: TabGroup[] = [
 
 const ALL_TABS: TabDef[] = TAB_GROUPS.flatMap((g) => g.tabs);
 
+/** One row the search field can land on: a single setting, or a section. */
+type SearchResult =
+  | { kind: "setting"; key: string; entry: SettingEntry }
+  | { kind: "tab"; key: string; tab: TabDef };
+
+/** How long a setting found by search stays highlighted after the jump. */
+const FLASH_MS = 1600;
+
 function matches(tab: TabDef, query: string): boolean {
   return (
     tab.label.toLowerCase().includes(query) || tab.keywords.includes(query)
@@ -220,7 +229,86 @@ export function SettingsDialog() {
     })).filter((g) => g.tabs.length > 0);
   }, [normalizedQuery]);
 
-  const firstMatch = visibleGroups[0]?.tabs[0];
+  // Individual settings matching the query, shown above the section list so
+  // "tint" lands on the Glass tint slider rather than on the Themes page top.
+  const settingHits = useMemo(
+    () => searchSettings(normalizedQuery),
+    [normalizedQuery],
+  );
+  const results = useMemo<SearchResult[]>(
+    () =>
+      normalizedQuery
+        ? [
+            ...settingHits.map((entry) => ({
+              kind: "setting" as const,
+              key: `setting:${entry.tab}:${entry.id}`,
+              entry,
+            })),
+            ...visibleGroups.flatMap((g) =>
+              g.tabs.map((tab) => ({ kind: "tab" as const, key: `tab:${tab.id}`, tab })),
+            ),
+          ]
+        : [],
+    [normalizedQuery, settingHits, visibleGroups],
+  );
+  // The keyboard cursor through `results`; Enter opens whatever it is on.
+  const [cursor, setCursor] = useState(0);
+  useEffect(() => setCursor(0), [normalizedQuery]);
+  const cursorResult = results[Math.min(cursor, results.length - 1)];
+
+  // A setting picked from search: switch to its tab, then scroll it into view
+  // and flash it once the section has rendered. `nonce` re-runs the jump when
+  // the same setting is picked twice.
+  const [jump, setJump] = useState<
+    { id: string; fallback?: string; nonce: number } | null
+  >(null);
+  const openResult = useCallback((r: SearchResult) => {
+    if (r.kind === "tab") {
+      setActiveTab(r.tab.id);
+      return;
+    }
+    setActiveTab(r.entry.tab);
+    setJump((j) => ({
+      id: r.entry.id,
+      fallback: r.entry.fallback,
+      nonce: (j?.nonce ?? 0) + 1,
+    }));
+  }, []);
+
+  useEffect(() => {
+    if (!jump) return;
+    let frame = 0;
+    let tries = 0;
+    let clearFlash: ReturnType<typeof setTimeout> | undefined;
+    let flashed: HTMLElement | null = null;
+    const anchor = (id: string) =>
+      scrollRef.current?.querySelector<HTMLElement>(
+        `[data-setting-id="${CSS.escape(id)}"]`,
+      ) ?? null;
+    const find = () => {
+      // Sections fill in async (custom themes, installed backgrounds), so give
+      // the anchor a few frames to appear; then settle for the fallback (the
+      // control that reveals a hidden setting) before giving up quietly.
+      let el = anchor(jump.id);
+      if (!el && ++tries < 20) {
+        frame = requestAnimationFrame(find);
+        return;
+      }
+      if (!el && jump.fallback) el = anchor(jump.fallback);
+      if (!el) return;
+      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView?.({ block: "center", behavior: reduce ? "auto" : "smooth" });
+      el.setAttribute("data-search-flash", "");
+      flashed = el;
+      clearFlash = setTimeout(() => el.removeAttribute("data-search-flash"), FLASH_MS);
+    };
+    frame = requestAnimationFrame(find);
+    return () => {
+      cancelAnimationFrame(frame);
+      if (clearFlash) clearTimeout(clearFlash);
+      flashed?.removeAttribute("data-search-flash");
+    };
+  }, [jump]);
 
   // The nav's own line rail. `visibleTabCount` is the revision: filtering by
   // the search query changes which rows exist and therefore where every row
@@ -236,7 +324,9 @@ export function SettingsDialog() {
   const rail = useGlidingRail<SettingsTab>(
     activeTab,
     "vertical",
-    navEl ? visibleTabCount : -1,
+    // Setting hits sit above the section rows and push them down, so their
+    // count is part of the revision as well.
+    navEl ? visibleTabCount + settingHits.length * 100 : -1,
   );
   const navRef = useCallback(
     (el: HTMLDivElement | null) => {
@@ -246,13 +336,30 @@ export function SettingsDialog() {
     [rail.containerRef],
   );
 
-  // Enter jumps to the top hit so search is a keyboard-only path: open, type,
-  // Enter. Selecting does not clear the query — the filtered nav stays put so
-  // you can Enter again on a near-miss without retyping.
+  // Mirror the keyboard cursor onto the rail's hover pill when it sits on a
+  // section, so arrowing through sections looks like hovering them.
+  const setRailHover = rail.setHoverId;
+  useEffect(() => {
+    if (!normalizedQuery) return;
+    setRailHover(cursorResult?.kind === "tab" ? cursorResult.tab.id : null);
+  }, [normalizedQuery, cursorResult, setRailHover]);
+
+  // Enter opens the highlighted hit (the top one until the arrows move it), so
+  // search is a keyboard-only path: open, type, Enter. Selecting does not clear
+  // the query, so a near-miss can be re-entered without retyping.
   const onSearchKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && firstMatch) {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (results.length === 0) return;
       e.preventDefault();
-      setActiveTab(firstMatch.id);
+      const delta = e.key === "ArrowDown" ? 1 : -1;
+      setCursor(
+        (c) => (Math.min(c, results.length - 1) + delta + results.length) % results.length,
+      );
+      return;
+    }
+    if (e.key === "Enter" && cursorResult) {
+      e.preventDefault();
+      openResult(cursorResult);
     }
   };
 
@@ -275,13 +382,15 @@ export function SettingsDialog() {
       <DialogPortal>
         <DialogOverlay />
         <DialogPrimitive.Content
+          data-slot="dialog-content"
           className={[
             // base positioning & shape
             "fixed top-1/2 left-1/2 z-50 -translate-x-1/2 -translate-y-1/2",
             "flex overflow-hidden",
             "w-[min(920px,calc(100vw-2rem))] h-[min(700px,calc(100vh-4rem))]",
-            // The blur lives on THIS element, which is the one that carries
-            // the radius — so it is clipped to the rounded rectangle rather
+            // When glass is on, the blur lives on THIS element (glass.css
+            // targets its data-slot), which is the one that carries the
+            // radius — so it is clipped to the rounded rectangle rather
             // than painting a square plate behind it. A backdrop-filter on a
             // child, or on a sibling sized to the dialog, is not clipped by
             // an ancestor's border-radius and shows its corners.
@@ -289,7 +398,11 @@ export function SettingsDialog() {
             // `isolate` keeps the blur sampling the page behind the dialog
             // rather than compositing with the overlay stacked above it.
             "isolate rounded-2xl text-popover-foreground",
-            "bg-popover/85 supports-backdrop-filter:backdrop-blur-xl",
+            // Opaque unless window glass is on: glass.css frosts anything
+            // marked data-slot="dialog-content" under html[data-glass-chrome],
+            // and with glass off a translucent dialog was glass the user
+            // had not asked for.
+            "bg-popover",
             "shadow-xl ring-1 ring-foreground/8",
             // entry/exit animation
             "duration-100 outline-none",
@@ -316,20 +429,46 @@ export function SettingsDialog() {
                 />
                 <Input
                   ref={searchRef}
+                  role="combobox"
+                  aria-expanded={settingHits.length > 0}
+                  aria-controls="settings-search-results"
+                  aria-autocomplete="list"
+                  aria-activedescendant={
+                    cursorResult?.kind === "setting"
+                      ? `settings-result-${cursorResult.entry.tab}-${cursorResult.entry.id}`
+                      : undefined
+                  }
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={onSearchKeyDown}
                   placeholder="Search settings"
                   aria-label="Search settings"
-                  className="h-7 rounded-md pr-2 pl-7 text-ui md:text-ui"
+                  // No focus ring: the caret and the live results already say
+                  // where typing goes (high contrast still draws its outline).
+                  className="h-7 rounded-md pr-7 pl-7 text-ui md:text-ui focus-visible:border-transparent focus-visible:ring-0"
                 />
+                {query ? (
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    aria-label="Clear search"
+                    onClick={() => {
+                      setQuery("");
+                      searchRef.current?.focus();
+                    }}
+                    className="absolute top-1/2 right-1.5 inline-flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+                  >
+                    <Icon name="close" size="xs" />
+                  </button>
+                ) : null}
               </div>
             </div>
 
             {/* The same selection Epoch's sidebar uses (and @nexis/design's
               * SidebarNav): a filled pill glides to the hovered row, a solid
-              * one sits under the active row with a short brand bar on its
-              * leading edge, and the active icon switches to its fill weight.
+              * one sits under the active row, and the active icon switches to
+              * its fill weight. No brand bar: settings stays neutral, and the
+              * pill plus the filled icon already mark the active page.
               * The rail is one element that moves, not a background per row,
               * so a search that filters rows out never leaves a gap. */}
             <div
@@ -349,12 +488,65 @@ export function SettingsDialog() {
                 radius={10}
                 className="inset-x-2 bg-accent"
               />
-              <RailIndicator
-                rail={rail}
-                rect={rail.activeRect}
-                radius={2}
-                className="left-2 w-[3px] bg-brand"
-              />
+              {settingHits.length > 0 ? (
+                <div className="relative z-10 mb-3 flex flex-col gap-0.5">
+                  <div className="px-2.5 pt-1 pb-1 text-caption font-medium tracking-wide text-muted-foreground uppercase">
+                    Settings
+                  </div>
+                  <div
+                    id="settings-search-results"
+                    role="listbox"
+                    aria-label="Matching settings"
+                    className="flex flex-col gap-0.5"
+                  >
+                    {settingHits.map((entry) => {
+                      const key = `setting:${entry.tab}:${entry.id}`;
+                      const highlighted = cursorResult?.key === key;
+                      const parts = splitMatch(entry.title, normalizedQuery);
+                      return (
+                        <div
+                          key={key}
+                          id={`settings-result-${entry.tab}-${entry.id}`}
+                          role="option"
+                          aria-selected={highlighted}
+                          // Keep focus in the search field so typing continues.
+                          onPointerDown={(e) => e.preventDefault()}
+                          onPointerEnter={() =>
+                            setCursor(results.findIndex((r) => r.key === key))
+                          }
+                          onClick={() => openResult({ kind: "setting", key, entry })}
+                          className={[
+                            "flex cursor-pointer flex-col rounded-[10px] px-2.5 py-1.5 transition-colors",
+                            highlighted
+                              ? "bg-accent text-accent-foreground"
+                              : "text-foreground/80",
+                          ].join(" ")}
+                        >
+                          <span className="truncate text-ui">
+                            {parts ? (
+                              <>
+                                {parts[0]}
+                                <mark className="rounded-sm bg-foreground/15 text-inherit">
+                                  {parts[1]}
+                                </mark>
+                                {parts[2]}
+                              </>
+                            ) : (
+                              entry.title
+                            )}
+                          </span>
+                          <span className="truncate text-caption text-muted-foreground">
+                            {entry.area}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {visibleGroups.length > 0 ? (
+                    <div className="mx-2 mt-2 border-t border-border/50" />
+                  ) : null}
+                </div>
+              ) : null}
               {visibleGroups.map((group, gi) => (
                 <div
                   key={group.label ?? "ungrouped"}
@@ -395,7 +587,7 @@ export function SettingsDialog() {
                 </div>
               ))}
 
-              {visibleGroups.length === 0 && (
+              {visibleGroups.length === 0 && settingHits.length === 0 && (
                 <p className="px-2 py-3 text-ui text-muted-foreground">
                   No settings match “{query.trim()}”.
                 </p>

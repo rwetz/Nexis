@@ -4,6 +4,7 @@
 // ║  2026                                ║
 // ╚══════════════════════════════════════╝
 
+import { usePreferencesStore } from "@/modules/settings/preferences";
 import { useTheme } from "@/modules/theme";
 import {
   Tooltip,
@@ -59,6 +60,7 @@ export const TerminalPane = forwardRef<TerminalPaneHandle, Props>(
   ) {
     const containerRef = useRef<HTMLDivElement>(null);
     const { resolvedMode, themeId, customThemes, highContrast } = useTheme();
+    const glassChrome = usePreferencesStore((s) => s.glassChrome);
     const [isDragOver, setIsDragOver] = useState(false);
 
     const { suggestion } = useTerminalSuggestions(leafId);
@@ -86,7 +88,9 @@ export const TerminalPane = forwardRef<TerminalPaneHandle, Props>(
       // Defer one frame so CSS-variable token resolution sees the new class.
       const id = requestAnimationFrame(() => session.applyTheme());
       return () => cancelAnimationFrame(id);
-    }, [resolvedMode, themeId, customThemes, highContrast, session]);
+      // glassChrome: turning glass on or off makes the terminal see-through
+      // or solid (buildTerminalTheme / glassSeeThrough).
+    }, [resolvedMode, themeId, customThemes, highContrast, glassChrome, session]);
 
     // The natural-language command bar (App.tsx dispatches the event from
     // the "terminal.aiCommand" shortcut with no leaf targeting; the visible

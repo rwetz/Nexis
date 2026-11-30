@@ -262,7 +262,7 @@ function MlpGraph({
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const geom = GEOMETRY[variant];
-  const zoomLevel = usePreferencesStore((s) => s.zoomLevel);
+  const zoomLevel = usePreferencesStore((s) => s.appZoom);
 
   // Memoized so the redraw effect keys on real changes, not array identity.
   const columns = useMemo(

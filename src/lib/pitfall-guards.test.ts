@@ -251,6 +251,24 @@ describe("AGENTS.md pitfall tripwires (frontend)", () => {
     ).toBe(true);
   });
 
+  // Same defect, third surface: the app background is a canvas that tracks
+  // the pointer (the React Bits scenes' hover effects). Under the ancestor
+  // zoom its hover landed farther right of the cursor the farther right the
+  // cursor was.
+  it("pitfall 15 (backgrounds): the app background is exempt from CSS zoom", () => {
+    const css = readSrc("styles/globals.css");
+    expect(
+      /\.zoom-content \.nexis-app-bg\s*\{[^}]*zoom:\s*calc\(\s*1\s*\/\s*var\(--app-zoom/.test(css),
+      "globals.css must keep `.zoom-content .nexis-app-bg { zoom: calc(1 / " +
+        "var(--app-zoom, 1)) }` — without it, background hover effects drift " +
+        "away from the cursor at app zoom != 1 (AGENTS.md pitfall #15)",
+    ).toBe(true);
+    expect(
+      readSrc("modules/welcome/AppBackground.tsx").includes("nexis-app-bg"),
+      "AppBackground's layer must carry the `nexis-app-bg` class the zoom exemption targets",
+    ).toBe(true);
+  });
+
   it("pitfall 22: the terminal session effect does not depend on initialCwd", () => {
     const src = readSrc("modules/terminal/lib/useTerminalSession.ts");
     // The pane-tree leaf's `cwd` is rewritten by setLeafCwd on every OSC 7, so

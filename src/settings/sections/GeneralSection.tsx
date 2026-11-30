@@ -12,7 +12,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Icon, type IconName } from "@/components/icon";
-import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import {
   Tooltip,
@@ -57,6 +56,7 @@ import {
   setTerminalWebglEnabled,
   setVimMode,
   setWordWrap,
+  setZoomAuto,
   setZoomLevel,
 } from "@/modules/settings/store";
 import { useTheme } from "@/modules/theme/ThemeProvider";
@@ -68,6 +68,7 @@ import { Button } from "@/components/ui/button";
 import { redactSensitive } from "@/modules/ai/lib/redact";
 import { DEFAULT_PREFERENCES } from "@/modules/settings/store";
 import { SectionHeader } from "../components/SectionHeader";
+import { PrefSlider } from "../components/PrefSlider";
 import { SettingRow } from "../components/SettingRow";
 
 const APPEARANCE: {
@@ -179,6 +180,8 @@ export function GeneralSection() {
     (s) => s.terminalConfirmCloseBusy,
   );
   const zoomLevel = usePreferencesStore((s) => s.zoomLevel);
+  const zoomAuto = usePreferencesStore((s) => s.zoomAuto);
+  const appZoom = usePreferencesStore((s) => s.appZoom);
   const wordWrap = usePreferencesStore((s) => s.wordWrap);
 
   // Reconcile autostart pref with the actual OS state on mount.
@@ -204,7 +207,7 @@ export function GeneralSection() {
         description="Mode, editor, and startup."
       />
 
-      <div className="flex flex-col gap-2">
+      <div data-setting-id="appearance" className="flex flex-col gap-2">
         <Label>Appearance</Label>
         <div className="grid grid-cols-3 gap-2">
           {APPEARANCE.map((o) => (
@@ -230,7 +233,7 @@ export function GeneralSection() {
         </p>
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div data-setting-id="contrast" className="flex flex-col gap-2">
         <Label>Contrast</Label>
         <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Contrast">
           {CONTRAST.map((o) => (
@@ -261,21 +264,45 @@ export function GeneralSection() {
 
       <div className="flex flex-col gap-2">
         <Label>Zoom</Label>
-        <div className="flex flex-col gap-3 rounded-lg border border-border/60 p-3">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-ui text-muted-foreground">
-              UI zoom level
-            </span>
-            <span className="tabular-nums text-caption text-muted-foreground">
-              {Math.round(zoomLevel * 100)}%
-            </span>
+        <div
+          data-setting-id="ui-zoom-level"
+          className="flex flex-col gap-3 rounded-lg border border-border/60 p-3"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-ui text-foreground/85">Fit to screen</span>
+              <span className="text-caption leading-relaxed text-muted-foreground">
+                {zoomAuto
+                  ? `Sized for this screen: ${Math.round(appZoom * 100)}%. Follows the window to other monitors.`
+                  : "Pick a size below. Reset zoom turns fitting back on."}
+              </span>
+            </div>
+            <Switch
+              aria-label="Fit UI zoom to screen"
+              checked={zoomAuto}
+              onCheckedChange={(v) => {
+                // Leaving auto keeps the size it had chosen, so the UI does
+                // not jump; the slider then starts from there.
+                if (!v) void setZoomLevel(appZoom);
+                void setZoomAuto(v);
+              }}
+            />
           </div>
-          <Slider
-            value={[zoomLevel]}
+          <PrefSlider
+            label="UI zoom level"
+            description="Applies when you let go. Also on the Zoom in, Zoom out and Reset zoom shortcuts."
+            live={false}
+            value={zoomAuto ? appZoom : zoomLevel}
+            commit={async (v) => {
+              await setZoomLevel(Math.round(v * 100) / 100);
+              if (zoomAuto) await setZoomAuto(false);
+            }}
             min={ZOOM_MIN}
             max={ZOOM_MAX}
             step={ZOOM_STEP}
-            onValueChange={(v) => void setZoomLevel(v[0] ?? 1)}
+            format={(v) => `${Math.round(v * 100)}%`}
+            minLabel={`${ZOOM_MIN * 100}%`}
+            maxLabel={`${ZOOM_MAX * 100}%`}
           />
         </div>
       </div>
@@ -318,6 +345,7 @@ export function GeneralSection() {
       <div className="flex flex-col gap-2">
         <Label>Terminal</Label>
         <SettingRow
+          settingId="use-webgl-renderer"
           title={
             <span className="inline-flex items-center gap-1.5">
               Use WebGL renderer

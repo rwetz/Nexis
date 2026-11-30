@@ -116,6 +116,7 @@ describe("welcome background preference", () => {
   it("accepts built-ins and library ids, nothing else", () => {
     expect(isWelcomeBgId("ward")).toBe(true);
     expect(isWelcomeBgId("darkveil")).toBe(true);
+    expect(isWelcomeBgId("beams")).toBe(true);
     expect(isWelcomeBgId(libraryPrefId("wisp-fen"))).toBe(true);
     expect(isLibraryPrefId("lib:../x")).toBe(false);
     expect(isWelcomeBgId("dotgrid")).toBe(false);
@@ -125,9 +126,11 @@ describe("welcome background preference", () => {
   it("rotates through the built-ins, then the installed library", () => {
     const lib = [libraryPrefId("a"), libraryPrefId("b")];
     expect(nextWelcomeBg("ward", lib)).toBe("darkveil");
-    expect(nextWelcomeBg("darkveil", lib)).toBe("lib:a");
+    expect(nextWelcomeBg("darkveil", lib)).toBe("silk");
+    // The last shader scene hands over to the library.
+    expect(nextWelcomeBg("ferrofluid", lib)).toBe("lib:a");
     expect(nextWelcomeBg("lib:b", lib)).toBe("ward");
-    expect(nextWelcomeBg("darkveil")).toBe("ward");
+    expect(nextWelcomeBg("ferrofluid")).toBe("ward");
     // An uninstalled background restarts the rotation.
     expect(nextWelcomeBg("lib:gone", lib)).toBe("ward");
   });

@@ -6,7 +6,7 @@
 
 import { currentWorkArea, openOrFocusWindow } from "@/platform/windows";
 import { emit } from "@/platform/events";
-import { IS_MAC } from "@/lib/platform";
+import { IS_MAC, IS_WINDOWS } from "@/lib/platform";
 import type { ToolWindowContribution } from "@/workbench/capability";
 import { macTitleBarOptions, TITLE_BAR_HEIGHT } from "./titleBar";
 
@@ -99,7 +99,10 @@ export async function openToolWindow(
 ): Promise<void> {
   const platformOptions = IS_MAC
     ? macTitleBarOptions()
-    : { decorations: false, transparent: true, shadow: false };
+    : // `shadow` on Windows 11 also has DWM round the window's corners,
+      // which is the only rounding OS acrylic follows: a frame painted in
+      // CSS leaves the acrylic's square corners showing behind it.
+      { decorations: false, transparent: true, shadow: IS_WINDOWS };
   const query = new URLSearchParams({ tool: tool.id, ...params });
 
   await openOrFocusWindow(`nexis-${tool.id}`, {

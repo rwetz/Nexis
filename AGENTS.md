@@ -226,6 +226,8 @@ const leftItems = statusBarItems.filter((i) => i.side === "left");
 
 **Second editor, same fix:** the Documents pack's rich-text editor is ProseMirror (Tiptap), which maps clicks through the same caret-from-point APIs. `.zoom-content .ProseMirror` carries the same exemption in `globals.css`, and `src/modules/documents/documents.css` scales its font-size by `--app-zoom`. Guarded by `pitfall 15 (documents)`.
 
+**Third surface, same fix:** the app background (`AppBackground`, `.nexis-app-bg`) is a pointer-tracking canvas (the React Bits scenes' hover effects); under the ancestor zoom its `clientWidth` and its on-screen rect disagree by the zoom factor, so hover landed farther right of the cursor the farther right it was. `.zoom-content .nexis-app-bg` carries the exemption (no font-size half: a background has nothing to scale). Guarded by `pitfall 15 (backgrounds)`.
+
 **Future danger:** Do not put a CodeMirror editor under a CSS-`zoom`ed ancestor without the exemption, and do not "simplify" the font-size back to a plain `13px` (that silently makes zoom a no-op for the editor). If a new pane renders CodeMirror *outside* `.zoom-content` or inside an already `zoom-exempt` container, the `.zoom-content .cm-editor` rule composes correctly (it only fires under `.zoom-content`), but check click accuracy at zoom ≠ 1 anyway. Enforced by `pitfall 15` in `src/lib/pitfall-guards.test.ts`.
 
 ---

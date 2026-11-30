@@ -71,7 +71,7 @@ export function Minimap({ view, className }: Props) {
   );
   // A dependency of `draw`: app zoom changes the effective backing scale
   // without changing any CSS-pixel size, so nothing else would retrigger it.
-  const zoomLevel = usePreferencesStore((s) => s.zoomLevel);
+  const zoomLevel = usePreferencesStore((s) => s.appZoom);
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;

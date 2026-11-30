@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "@nexis/design/styles/glass.css";
 @import "shadcn/tailwind.css";
 @import "./fonts.css";
 @import "./code-highlight.css";
@@ -341,6 +342,15 @@
  * scale 1.0 here, and zoom reaches the text through the font-size in
  * src/modules/documents/documents.css. AGENTS.md pitfall #15. */
 .zoom-content .ProseMirror {
+  zoom: calc(1 / var(--app-zoom, 1));
+}
+/* The app background (AppBackground: Ward, Dark Veil, the React Bits scenes,
+ * loops, your image) is a pointer-tracking canvas, so it has the same defect:
+ * under an ancestor zoom its canvas and the pointer coordinates disagree by
+ * the zoom factor, and a hover effect lands farther from the cursor the
+ * farther right the cursor is. A background has nothing to scale, so it is
+ * simply exempt (net scale 1.0). AGENTS.md pitfall #15. */
+.zoom-content .nexis-app-bg {
   zoom: calc(1 / var(--app-zoom, 1));
 }
 
@@ -1416,4 +1426,196 @@ html[data-contrast="high"] [class*="backdrop-blur"] {
 html[data-contrast="high"] ::placeholder {
   color: var(--muted-foreground);
   opacity: 1;
+}
+
+/* Keep the design system's negative-z mesh above the opaque window root. */
+html[data-glass-chrome] #root,
+html[data-glass-chrome] #settings-root {
+  isolation: isolate;
+}
+
+/* A setting reached from the Settings search: a brief neutral ring so the eye
+ * lands on it after the scroll. SettingsDialog sets and clears the attribute. */
+[data-search-flash] {
+  border-radius: var(--radius-lg);
+  animation: nexis-search-flash 1.6s var(--ease-enter);
+}
+@keyframes nexis-search-flash {
+  0%, 35% {
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--foreground) 45%, transparent);
+    background-color: color-mix(in oklab, var(--foreground) 6%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 2px transparent;
+    background-color: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-search-flash] {
+    animation: none;
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--foreground) 45%, transparent);
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+ * Window glass, Nexis side (the shell and overlays are @nexis/design's
+ * glass.css). Two kinds of window, set by ThemeProvider's `glassBackdrop`:
+ *
+ *   data-glass-window="scene"  a main Nexis window. App draws ONE background
+ *                              (MainBackground) behind everything between
+ *                              the title bar and the status bar; the panes
+ *                              over it are glass and blur it themselves, the
+ *                              welcome screen is that background bare.
+ *   data-glass-window="os"     a sub-app window (Vellum, Pulse, ...): draws
+ *                              nothing; Windows acrylic blurs whatever is
+ *                              really behind the window, and the shell is
+ *                              tinted like a Settings-style overlay.
+ *
+ * Panes opt in with data-glass-surface: "pane" for a docked surface
+ * (sidebar, the tabs' area, bottom panel, docked AI panel), "overlay" for a
+ * floating one (the floating AI panel). The terminal goes see-through in JS
+ * (rendererPool, `glassSeeThrough`); the editor theme is already clear.
+ * ════════════════════════════════════════════════════════════════════════ */
+
+/* The colours glass is made of. Tinted leans every surface toward one
+ * colour: the user's (--nexis-glass-tint, set by ThemeProvider) or the
+ * theme's accent. The other styles are untinted. */
+html[data-glass-chrome] {
+  --_ng-tint: var(--nexis-glass-tint, var(--primary));
+  --_ng-tint-mix: 0%;
+  --_ng-pane: color-mix(in oklab, var(--card), var(--_ng-tint) var(--_ng-tint-mix));
+  --_ng-over: color-mix(in oklab, var(--popover), var(--_ng-tint) var(--_ng-tint-mix));
+  --_ng-shell: color-mix(in oklab, var(--background), var(--_ng-tint) var(--_ng-tint-mix));
+}
+html[data-glass-chrome="tinted"] {
+  --_ng-tint-mix: 24%;
+}
+html[data-glass-chrome] [data-app-shell] {
+  background-color: color-mix(in oklab, var(--_ng-shell) calc(var(--_gc-shell) * 100%), transparent) !important;
+}
+
+/* A pane: tinted glass that blurs the background behind it. Never nest one
+ * pane inside another: a backdrop-filter is a backdrop root, so the inner
+ * one would blur its parent's tint instead of the picture. */
+html[data-glass-chrome] [data-glass-surface="pane"] {
+  background-color: color-mix(in oklab, var(--_ng-pane) calc(var(--_gc-shell) * 100%), transparent) !important;
+  -webkit-backdrop-filter: blur(var(--gc-blur)) saturate(var(--gc-sat));
+  backdrop-filter: blur(var(--gc-blur)) saturate(var(--gc-sat));
+}
+/* A pane inside a pane (a docked panel inside the bottom panel) is already
+ * glass: it would only double the tint and blur its parent's colour. */
+html[data-glass-chrome] [data-glass-surface] [data-glass-surface="pane"] {
+  background-color: transparent !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-glass-chrome] [data-glass-surface="overlay"] {
+  background-color: color-mix(in oklab, var(--_ng-over) calc(var(--_gc-over) * 100%), transparent) !important;
+  background-image: linear-gradient(180deg in oklch, oklch(1 0 0 / 0.08), oklch(1 0 0 / 0) 40%);
+  -webkit-backdrop-filter: blur(var(--gc-blur)) saturate(var(--gc-sat));
+  backdrop-filter: blur(var(--gc-blur)) saturate(var(--gc-sat));
+}
+
+/* The sidebar's own background (SidebarBackground) sits under a scrim of the
+ * pane colour so the tree stays readable over any picture. */
+.nexis-sidebar-scrim {
+  background: color-mix(in oklab, var(--card) 72%, transparent);
+}
+html[data-glass-chrome] .nexis-sidebar-scrim {
+  background: color-mix(in oklab, var(--_ng-pane) calc(var(--_gc-shell) * 100%), transparent);
+}
+
+/* Sub-app windows: nothing opaque between the shell and the acrylic, and the
+ * shell is the same material as Settings (an overlay) so every window that
+ * is glass reads as one material. */
+html[data-glass-chrome][data-glass-window="os"],
+html[data-glass-chrome][data-glass-window="os"] body,
+html[data-glass-chrome][data-glass-window="os"] #root {
+  background: transparent !important;
+}
+/* Windows acrylic lays its own grey luminosity layer under the page, which
+ * reads as milky next to the main window's glass. The shell answers with the
+ * page colour (darker than the overlay's) and a little more of it, so a
+ * sub-app lands on the same tone as Settings over the scene. No sheen
+ * gradient here: on top of acrylic it only adds more grey. */
+html[data-glass-chrome][data-glass-window="os"] [data-app-shell] {
+  background-color: color-mix(
+    in oklab,
+    var(--_ng-shell) calc(min(1, var(--_gc-over) + 0.14) * 100%),
+    transparent
+  ) !important;
+  background-image: none;
+}
+/* A tool's own page background would cover the glass (Pulse and Atlas fill
+ * theirs with bg-background). */
+html[data-glass-chrome][data-glass-window="os"] .nexis-window-body .bg-background {
+  background-color: transparent !important;
+}
+/* Docked chrome inside a tool (Quill's file list and toolbar, Atlas's side
+ * panels) is filled with a translucent card colour, which is lighter than
+ * the shell: over acrylic it reads as a grey slab. Under glass it is the
+ * shell's own material, set apart by its border. Floating cards (the ones
+ * that blur what is under them) keep their fill. */
+html[data-glass-chrome][data-glass-window="os"] .nexis-window-body [class*="bg-card/"]:not([class*="backdrop-blur"]) {
+  background-color: transparent !important;
+}
+/* Windows rounds sub-app windows itself (DWM, `shadow` in toolWindow.ts),
+ * and acrylic follows that rounding; a frame painted in CSS inside it would
+ * double the corner. */
+html[data-os="windows"][data-glass-window="os"][data-chrome="borderless"] #root {
+  border-radius: 0;
+}
+
+/* Where glass gives way (Linux, high contrast, reduced transparency), every
+ * Nexis glass surface is solid again, matching glass.css's shell. */
+html[data-os="linux"][data-glass-chrome] [data-glass-surface],
+html[data-contrast="high"][data-glass-chrome] [data-glass-surface] {
+  background-color: var(--card) !important;
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-os="linux"][data-glass-chrome] [data-app-shell],
+html[data-contrast="high"][data-glass-chrome] [data-app-shell] {
+  background-color: var(--background) !important;
+  background-image: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  html[data-glass-chrome] [data-glass-surface] {
+    background-color: var(--card) !important;
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html[data-glass-chrome] [data-app-shell] {
+    background-color: var(--background) !important;
+    background-image: none;
+  }
+}
+
+/* The Themes page's sticky tabs. Solid windows: no box, just a fade of the
+ * dialog colour so content scrolling under them never collides with the
+ * labels. Glass: the fade would be see-through too, so the tabs float as a
+ * pill of tinted glass instead, a step more coloured than the dialog so it
+ * reads as a layer above it. */
+.nexis-jump-bar {
+  background: linear-gradient(to bottom, var(--popover) 65%, transparent);
+}
+html[data-glass-chrome] .nexis-jump-bar {
+  background: none;
+  pointer-events: none;
+}
+html[data-glass-chrome] .nexis-jump-pill {
+  pointer-events: auto;
+  background-color: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--_ng-over), var(--_ng-tint) 16%) 82%,
+    transparent
+  );
+  border: 1px solid color-mix(in oklab, var(--_ng-tint) 22%, transparent);
+  box-shadow:
+    0 8px 24px -12px oklch(0 0 0 / 0.55),
+    inset 0 1px 0 oklch(1 0 0 / 0.06);
+  -webkit-backdrop-filter: blur(var(--gc-blur)) saturate(var(--gc-sat));
+  backdrop-filter: blur(var(--gc-blur)) saturate(var(--gc-sat));
 }
