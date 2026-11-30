@@ -264,7 +264,8 @@ export function GeneralSection() {
         <div data-setting-id="ui-zoom-level" className="rounded-lg border border-border/60 p-3">
           <PrefSlider
             label="UI zoom level"
-            description="Also on the Zoom in, Zoom out and Reset zoom shortcuts."
+            description="Applies when you let go. Also on the Zoom in, Zoom out and Reset zoom shortcuts."
+            live={false}
             value={zoomLevel}
             commit={(v) => setZoomLevel(Math.round(v * 100) / 100)}
             min={ZOOM_MIN}

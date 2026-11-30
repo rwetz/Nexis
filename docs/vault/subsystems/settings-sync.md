@@ -28,7 +28,7 @@ See [[prefs-propagation]] for the end-to-end flow.
 
 ## Binding a control to a preference
 
-- **Sliders use `PrefSlider`** (`src/settings/components/PrefSlider.tsx`), never `<Slider value={[pref]} onValueChange={setPref}>`. Every setter is a full `writePref` transaction (disk save + broadcast), and the store only changes when its echo arrives, so a slider bound straight to the store writes on every pointer move, queues the writes, and trails the pointer: the UI zoom slider shipped that way. `PrefSlider` keeps a local draft for the thumb, throttles live writes (one in flight, newest wins), always writes on release, and hands the thumb back to the store once nothing is pending.
+- **Sliders use `PrefSlider`** (`src/settings/components/PrefSlider.tsx`), never `<Slider value={[pref]} onValueChange={setPref}>`. Every setter is a full `writePref` transaction (disk save + broadcast), and the store only changes when its echo arrives, so a slider bound straight to the store writes on every pointer move, queues the writes, and trails the pointer: the UI zoom slider shipped that way. `PrefSlider` keeps a local draft for the thumb, throttles live writes (one in flight, newest wins), always writes on release, and hands the thumb back to the store once nothing is pending. Pass `live={false}` when applying the value is itself expensive (UI zoom refits every terminal): the thumb still follows the pointer, but nothing is written until release.
 - Toggles and pickers are fine bound directly: one click is one write.
 
 ## Settings search

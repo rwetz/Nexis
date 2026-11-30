@@ -96,6 +96,37 @@ describe("PrefSlider", () => {
     expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "1.5");
   });
 
+  // UI zoom: applying a value re-lays-out the window and refits every
+  // terminal, so a drag must not write at all until the pointer is released.
+  test("with live off, a drag writes nothing until release", async () => {
+    const commit = vi.fn();
+    render(
+      <PrefSlider label="Zoom" value={1} commit={commit} min={0.5} max={2} step={0.05} live={false} />,
+    );
+    const root = document.querySelector<HTMLElement>('[data-slot="slider"]')!;
+    root.getBoundingClientRect = () =>
+      ({ left: 0, right: 150, width: 150, top: 0, bottom: 10, height: 10, x: 0, y: 0, toJSON() {} }) as DOMRect;
+    const pointer = (type: string, clientX: number) =>
+      act(() => {
+        root.dispatchEvent(
+          new PointerEvent(type, { bubbles: true, clientX, pointerId: 1, button: 0, pointerType: "mouse" }),
+        );
+      });
+    root.setPointerCapture = () => {};
+    root.hasPointerCapture = () => true;
+    root.releasePointerCapture = () => {};
+
+    pointer("pointerdown", 30);
+    pointer("pointermove", 60);
+    pointer("pointermove", 90);
+    expect(commit).not.toHaveBeenCalled();
+    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "1.4");
+
+    pointer("pointerup", 90);
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenLastCalledWith(1.4);
+  });
+
   test("Reset appears off the default and writes it", async () => {
     const commit = vi.fn();
     const { rerender } = render(

@@ -34,6 +34,13 @@ type Props = {
   resetTo?: number;
   disabled?: boolean;
   className?: string;
+  /**
+   * Write while dragging (throttled), or only on release. Turn it off when
+   * applying the value is itself expensive: UI zoom re-lays-out the whole
+   * window and refits every terminal, which at ~10 Hz blocks the main thread
+   * the slider runs on. The thumb and readout still follow the pointer.
+   */
+  live?: boolean;
 };
 
 /**
@@ -61,6 +68,7 @@ export function PrefSlider({
   resetTo,
   disabled,
   className,
+  live = true,
 }: Props) {
   const [draft, setDraft] = useState<number | null>(null);
   const shown = draft ?? value;
@@ -197,7 +205,7 @@ export function PrefSlider({
         onValueChange={(v) => {
           const next = v[0] ?? shown;
           setDraft(next);
-          write(next);
+          if (live) write(next);
         }}
         onValueCommit={(v) => {
           const next = v[0] ?? shown;
