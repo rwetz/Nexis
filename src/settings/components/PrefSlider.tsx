@@ -6,7 +6,7 @@
 
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /** Minimum gap between live writes while the thumb is being dragged. */
 export const LIVE_WRITE_INTERVAL_MS = 90;
@@ -73,8 +73,13 @@ export function PrefSlider({
   const [draft, setDraft] = useState<number | null>(null);
   const shown = draft ?? value;
 
+  // Latest `commit` for the throttled writer. Synced in a layout effect, not
+  // during render (render can be replayed or discarded), and before paint, so
+  // no pointer or key event can reach a write with a stale callback.
   const commitRef = useRef(commit);
-  commitRef.current = commit;
+  useLayoutEffect(() => {
+    commitRef.current = commit;
+  }, [commit]);
   const inFlight = useRef(false);
   const pending = useRef<number | null>(null);
   const lastWrite = useRef(0);
