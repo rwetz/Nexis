@@ -5,7 +5,7 @@ description: The AI's shader orbs, a WebGL2 port of shadercn's MIT engine design
 
 # Orbs
 
-Added 2026-09-29. An animated orb that stands for the AI: at rest in the AI window's new-chat card, and in the chat's working row, where it follows `agentMeta.status` (`modules/ai/lib/orbState.ts`: streaming is speaking; thinking and awaiting-approval are thinking; anything else is idle). It's chosen in Settings → AI → Orb (`settings/sections/OrbSection.tsx`), stored as the `aiOrbId` preference, and `"off"` keeps the logo and spinner. What shipped is in CHANGELOG `[Unreleased]`.
+Added 2026-09-29. An animated orb that stands for the AI: at rest in the AI window's new-chat card, and in the chat's working row, where it follows `agentMeta.status` (`modules/ai/lib/orbState.ts`: streaming is speaking; thinking and awaiting-approval are thinking; anything else is idle). It's chosen in Settings → AI → Orb (`settings/sections/OrbSection.tsx`), stored as the `aiOrbId` preference, and `"off"` keeps the logo and spinner. What shipped is in CHANGELOG `[1.30.0]`.
 
 ## Why it is built this way
 

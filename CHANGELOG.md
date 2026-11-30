@@ -4,6 +4,8 @@ All notable changes to Nexis. Format loosely follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [1.33.0] - 2026-11-30
+
 ### Added
 
 - **UI zoom can fit the screen.** Settings → General → Zoom → **Fit to screen** sizes the UI as if the screen were at most 2560 px wide: a 4K screen at 100% Windows scaling gets 150%, the same screen at 150% Windows scaling (which already reports 2560) stays at 100% so the OS scaling is not applied twice, and ordinary screens stay at 100%; snapped to 5%, never past 200% (`autoZoomFor` in `store.ts`). It follows the window to another monitor (a DPI change, a resize, or focus). It is on for new installs and off for anyone who had already set a zoom, so an update never overrides a size chosen by hand. Zoom in / Zoom out leave fit mode starting from the size it had picked; **Reset zoom** turns it back on. The size actually applied is a runtime `appZoom` in the preferences store (per window, never persisted, since windows can sit on different monitors), and everything that scales with zoom (terminal font, minimap, ML charts, the suggestion overlay) reads it instead of the stored `zoomLevel`.
