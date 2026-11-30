@@ -33,6 +33,8 @@ All notable changes to Nexis. Format loosely follows [Keep a Changelog](https://
 
 ### Changed
 
+- **Embedded Epoch uses Nexis Design 0.5.** The shared package now follows the 0.5 release range, bringing its updated tokens and components to the embedded window. Epoch retains its existing settings and layout.
+
 - **Nexis follows nexis-design 0.4.0.** `@nexis/design` moves from the `83dfc21` commit pin to the release range `github:rwetz/nexis-design#semver:^0.4.0`, so patch releases arrive with `pnpm install` and minors through the family-sync PRs. What the family added since the last sync:
   - **Text on the brand accent is near-black** (`--brand-foreground` in both modes): white on the default coral was 2.6:1, under WCAG AA; dark text is 7.5:1. Every `variant="brand"` button changes look on the default theme. `brandOf` now names white outright when a theme's accent reads better with it, so the new dark default never leaks onto a theme whose accent wants white.
   - **`--muted-foreground` is a step darker in light mode** (`oklch(0.53 …)`, was `0.56`): 4.8:1 on muted panels where it sat at about 4.3:1. Muted text faded to 75 to 85% (27 call sites, in source control, git history, the AI chat and tool approvals, Settings and others) is plain `text-muted-foreground` now, since the fade only cost contrast.
