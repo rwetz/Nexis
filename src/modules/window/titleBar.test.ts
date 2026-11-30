@@ -38,7 +38,9 @@ describe("traffic light placement", () => {
   it("centres the main header's lights on its 40pt bar", () => {
     const header = readFileSync(resolve(root, "src/modules/header/Header.tsx"), "utf8");
     expect(header).toMatch(/flex h-10 shrink-0 items-center/);
-    expect(header).toMatch(/centreTrafficLights\(TITLE_BAR_HEIGHT\.standard\)/);
+    // The main header sits inside the app zoom, so its real height is the
+    // 40pt bar times the zoom; the lights have to follow it.
+    expect(header).toMatch(/centreTrafficLights\(TITLE_BAR_HEIGHT\.standard \* appZoom\)/);
     // The inset that clears the buttons, in both header kinds.
     expect(header).toMatch(/lightsInset \? "pl-22"/);
     const shell = readFileSync(resolve(root, "src/modules/window/ToolWindowShell.tsx"), "utf8");

@@ -88,8 +88,10 @@ export function Header({
 }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const lightsInset = useTrafficLightInset();
-  // Centre the macOS traffic lights on this 40pt header (h-10).
-  useEffect(() => centreTrafficLights(TITLE_BAR_HEIGHT.standard), []);
+  // Centre the macOS traffic lights on this 40pt header (h-10). The header
+  // scales with the UI zoom, so the lights follow its zoomed height.
+  const appZoom = usePreferencesStore((s) => s.appZoom);
+  useEffect(() => centreTrafficLights(TITLE_BAR_HEIGHT.standard * appZoom), [appZoom]);
   const [compact, setCompact] = useState(false);
   const userShortcuts = usePreferencesStore((s) => s.shortcuts);
 

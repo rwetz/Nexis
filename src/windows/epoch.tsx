@@ -25,6 +25,7 @@ import { listen } from "@/platform/events";
 import { TOOL_WINDOW_OPENED_EVENT, type ToolWindowOpened } from "@/modules/window/toolWindow";
 import { requestToolHostAction } from "@/modules/window/toolWindowHost";
 import { centreTrafficLights, TITLE_BAR_HEIGHT } from "@/modules/window/titleBar";
+import { installEpochGlass } from "./epochGlass";
 
 const nexisHost: EpochHost = {
   kind: "nexis",
@@ -56,6 +57,9 @@ const nexisHost: EpochHost = {
 };
 
 mountEpoch(document.getElementById("root")!, nexisHost);
+// Epoch does not load Nexis's ThemeProvider, so the Glass setting reaches
+// this window here.
+installEpochGlass();
 // Epoch draws nexis-design's TitleBar (48pt); centre the traffic lights on it.
 centreTrafficLights(TITLE_BAR_HEIGHT.design);
 

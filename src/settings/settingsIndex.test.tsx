@@ -27,7 +27,7 @@ describe("searchSettings", () => {
 
   test("a title prefix outranks a keyword-only hit", () => {
     const hits = searchSettings("glass");
-    expect(hits[0]?.title).toBe("Glass tint");
+    expect(hits[0]?.title).toBe("Glass tint colour");
     expect(hits.map((h) => h.id)).toContain("glass-material");
   });
 

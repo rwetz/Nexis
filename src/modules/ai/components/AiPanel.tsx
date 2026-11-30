@@ -475,7 +475,7 @@ const PanelHeader = memo(function PanelHeader({
 
 export function DockedAiPanel() {
   return (
-    <div className="flex flex-col bg-card">
+    <div data-glass-surface="pane" className="flex flex-col bg-card">
       <PlanModeStrip />
       <AiInputBar compact />
       <PlanDiffReview />
@@ -646,6 +646,7 @@ export function FloatingAiPanel() {
         height: size.h,
         zIndex: 40,
       }}
+      data-glass-surface="overlay"
       className={cn(
         "no-scrollbar-deep flex flex-col overflow-hidden",
         "rounded-2xl border border-border/60 bg-card text-ui",

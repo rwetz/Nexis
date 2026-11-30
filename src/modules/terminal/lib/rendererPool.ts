@@ -7,7 +7,7 @@
 import { detectMonoFontFamily } from "@/lib/fonts";
 import { IS_MAC } from "@/lib/platform";
 import { usePreferencesStore } from "@/modules/settings/preferences";
-import { buildTerminalTheme } from "@/styles/terminalTheme";
+import { buildTerminalTheme, glassSeeThrough } from "@/styles/terminalTheme";
 import { openHostUrl } from "@/platform/opener";
 import { FitAddon } from "@xterm/addon-fit";
 import { ImageAddon } from "@xterm/addon-image";
@@ -265,9 +265,10 @@ function termOptions() {
     minimumContrastRatio: minimumContrastRatio(),
     fontFamily: prefs.terminalFontFamily || detectMonoFontFamily(),
     letterSpacing: prefs.terminalLetterSpacing,
-    fontSize: Math.max(4, Math.round(prefs.terminalFontSize * prefs.zoomLevel)),
+    fontSize: Math.max(4, Math.round(prefs.terminalFontSize * prefs.appZoom)),
     fontWeight: prefs.terminalFontWeight,
     theme: buildTerminalTheme(),
+    allowTransparency: glassSeeThrough(),
     cursorBlink: prefs.terminalCursorBlink,
     cursorStyle: prefs.terminalCursorStyle,
     cursorInactiveStyle: "outline" as const,
@@ -1080,8 +1081,20 @@ export function applyCursorBlink(blink: boolean): void {
 export function applyTheme(): void {
   const theme = buildTerminalTheme();
   const ratio = minimumContrastRatio();
+  const transparent = glassSeeThrough();
   for (const slot of slots) {
+    // Before the theme: a transparent background is only honoured once the
+    // renderer knows to allow it.
+    const toggled = slot.term.options.allowTransparency !== transparent;
+    if (toggled) slot.term.options.allowTransparency = transparent;
     slot.term.options.theme = theme;
+    // The WebGL renderer reads transparency when it is created, so a slot
+    // that already has one keeps painting its old opaque background until
+    // the renderer is rebuilt.
+    if (toggled && slot.webglAddon) {
+      disposeSlotWebgl(slot);
+      attachWebgl(slot);
+    }
     if (slot.term.options.minimumContrastRatio !== ratio) {
       slot.term.options.minimumContrastRatio = ratio;
     }

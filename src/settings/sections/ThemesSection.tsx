@@ -7,6 +7,12 @@
 import { Icon, type IconName } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -19,34 +25,38 @@ import { cn } from "@/lib/utils";
 import { usePreferencesStore } from "@/modules/settings/preferences";
 import {
   setGlassChrome,
-  setGlassTint,
+  setGlassTintColor,
   setOverlayEffect,
   setOverlayEffectStrength,
-  setBackgroundBlur,
+  setOverlayEffectColors,
+  setSidebarBackgroundId,
+  setSidebarBackgroundImageId,
   setWelcomeBackgroundCycle,
   setWelcomeBackgroundId,
   WELCOME_BG_LABELS,
   WELCOME_BG_ORDER,
   setBackgroundImageId,
-  setBackgroundKind,
-  setBackgroundOpacity,
   setRainbowAccent,
 } from "@/modules/settings/store";
 import type {
   AnimatedBgId,
-  BackgroundKind,
   BuiltinWelcomeBgId,
   Preferences,
   ThemePref,
+  WelcomeBgId,
 } from "@/modules/settings/store";
+import { GlidingTabs } from "@/components/ui/gliding-tabs";
+import { useBgImageUrl } from "@/modules/welcome/AppBackground";
 import {
   type InstalledSummary,
   libraryPrefId,
   listInstalled,
   onBackgroundsChanged,
+  uninstall,
 } from "@/modules/welcome/backgroundLibrary";
 import { BackgroundLibraryDialog } from "../components/BackgroundLibraryDialog";
 import { useTheme } from "@/modules/theme/ThemeProvider";
+import { lightenHex, themeEffectColors } from "@/modules/theme/effectColors";
 import {
   deleteBgImage,
   importBgImageFromFile,
@@ -57,7 +67,6 @@ import { parseLumenWorkspaceHandoff } from "@/modules/theme/lumenWorkspace";
 import { deleteThemeFile, emitThemeEdit } from "@/modules/theme/themeFiles";
 import {
   getBuiltinTheme,
-  listCommunityThemes,
   listNexisThemes,
 } from "@/modules/theme/themes";
 import { validateTheme } from "@/modules/theme/validateTheme";
@@ -84,6 +93,10 @@ const ANIMATED_BG_DEFS: { id: AnimatedBgId; label: string; description: string }
   { id: "aurora",    label: "Aurora",    description: "Northern lights" },
   { id: "particles", label: "Particles", description: "Floating orbs"   },
   { id: "threads",   label: "Threads",   description: "Flowing lines"   },
+  { id: "nebula",    label: "Nebula",    description: "Drifting clouds" },
+  { id: "waves",     label: "Waves",     description: "Glowing ribbons" },
+  { id: "grid",      label: "Grid",      description: "Horizon grid"    },
+  { id: "embers",    label: "Embers",    description: "Rising sparks"   },
 ];
 
 type GlassMode = Preferences["glassChrome"];
@@ -93,7 +106,7 @@ type GlassMode = Preferences["glassChrome"];
  * `--gc-blur` presets in `@nexis/design/styles/glass.css`, so each tile's
  * preview is drawn with the same opacity and blur the window will get.
  */
-export const GLASS_MODES: {
+const GLASS_MODES: {
   id: GlassMode;
   label: string;
   description: string;
@@ -113,31 +126,41 @@ const MODE_OPTIONS: { id: ThemePref; label: string; icon: IconName }[] = [
   { id: "system", label: "System", icon: "computer" },
 ];
 
-const BG_KINDS: { id: BackgroundKind; label: string; icon: IconName; hint: string }[] = [
-  { id: "none", label: "None", icon: "square", hint: "The theme alone" },
-  { id: "image", label: "Image", icon: "image", hint: "Your own picture" },
-];
-
-/** The four parts of the page, in order; the jump bar and the anchors share it. */
+/** The parts of the page, in order; the jump bar and the anchors share it. */
 const PARTS = [
   { id: "palette", label: "Theme" },
   { id: "glass", label: "Glass" },
   { id: "app-background", label: "Background" },
   { id: "effects", label: "Effects" },
-  { id: "welcome-background", label: "Welcome screen" },
 ] as const;
+type PartId = (typeof PARTS)[number]["id"];
 
-function lightenHex(hex: string, amount: number): string {
-  const h = hex.replace(/^#/, "");
-  const n = parseInt(h.length === 3 ? h.split("").map((c) => c + c).join("") : h, 16);
-  if (isNaN(n)) return hex;
-  const bump = Math.round(amount * 255);
-  const clamp = (v: number) => Math.min(255, Math.max(0, v + bump));
-  const r = clamp(n >> 16 & 255);
-  const g = clamp(n >> 8 & 255);
-  const b = clamp(n & 255);
-  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
+/**
+ * A file dragged over a drop zone: highlight it while it is there. Leaving a
+ * child fires dragleave on the zone too, so only a leave to outside counts.
+ */
+function dropZone(
+  setDragging: (v: boolean) => void,
+  onFiles: (files: FileList) => void,
+) {
+  return {
+    onDragOver: (e: React.DragEvent) => {
+      if (!e.dataTransfer.types.includes("Files")) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      setDragging(true);
+    },
+    onDragLeave: (e: React.DragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+    },
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault();
+      setDragging(false);
+      onFiles(e.dataTransfer.files);
+    },
+  };
 }
+
 
 function getThemePrimary(
   themeId: string,
@@ -151,14 +174,25 @@ function getThemePrimary(
   return variant?.colors?.primary ?? (resolvedMode === "dark" ? "#5227FF" : "#4318D6");
 }
 
-function animBgPreview(id: AnimatedBgId, primary: string): string {
-  const mid = lightenHex(primary, 0.28);
-  if (id === "aurora")
-    return `linear-gradient(135deg, ${primary} 0%, ${mid} 50%, ${primary} 100%)`;
-  if (id === "particles")
-    return `radial-gradient(ellipse at 40% 40%, ${mid} 0%, ${primary} 60%, #0a0a1a 100%)`;
-  // threads
-  return `linear-gradient(to bottom, #0a0a1a 0%, ${primary} 50%, #0a0a1a 100%)`;
+/** A static CSS sketch of each effect in its three colours, for the tiles. */
+function animBgPreview(id: AnimatedBgId, [c0, c1, c2]: [string, string, string]): string {
+  const night = "#0a0a1a";
+  switch (id) {
+    case "aurora":
+      return `linear-gradient(135deg, ${c0} 0%, ${c1} 50%, ${c0} 100%)`;
+    case "particles":
+      return `radial-gradient(circle at 25% 35%, ${c1} 0 6%, transparent 7%), radial-gradient(circle at 70% 60%, ${c2} 0 5%, transparent 6%), radial-gradient(ellipse at 40% 40%, ${c0} 0%, ${night} 75%)`;
+    case "threads":
+      return `linear-gradient(to bottom, ${night} 0%, ${c0} 50%, ${night} 100%)`;
+    case "nebula":
+      return `radial-gradient(ellipse at 30% 40%, ${c0} 0%, transparent 55%), radial-gradient(ellipse at 70% 60%, ${c1} 0%, transparent 50%), radial-gradient(ellipse at 55% 25%, ${c2} 0%, transparent 35%), ${night}`;
+    case "waves":
+      return `linear-gradient(170deg, transparent 38%, ${c0} 40%, transparent 44%), linear-gradient(185deg, transparent 52%, ${c1} 54%, transparent 57%), linear-gradient(175deg, transparent 64%, ${c2} 66%, transparent 69%), ${night}`;
+    case "grid":
+      return `linear-gradient(to bottom, ${night} 0 44%, ${c2} 48%, ${night} 52%), repeating-linear-gradient(90deg, ${c0} 0 1px, transparent 1px 14%), ${night}`;
+    case "embers":
+      return `radial-gradient(circle at 20% 70%, ${c0} 0 3%, transparent 4%), radial-gradient(circle at 45% 40%, ${c1} 0 2.5%, transparent 3.5%), radial-gradient(circle at 75% 25%, ${c2} 0 2%, transparent 3%), radial-gradient(circle at 65% 80%, ${c1} 0 3%, transparent 4%), linear-gradient(to top, color-mix(in oklab, ${c0} 35%, ${night}), ${night})`;
+  }
 }
 
 /** Why glass is not drawn right now, if it is not; `null` when it is. */
@@ -197,28 +231,21 @@ const onEditTheme = (id: string) => {
 export function ThemesSection() {
   const { themeId, setThemeId, resolvedMode, customThemes, mode, setMode } = useTheme();
   const nexisThemes = listNexisThemes();
-  const communityThemes = listCommunityThemes();
 
   const [importError, setImportError] = useState<string | null>(null);
   const [workspaceStatus, setWorkspaceStatus] = useState<string | null>(null);
-  const [bgError, setBgError] = useState<string | null>(null);
   const [draggingTheme, setDraggingTheme] = useState(false);
-  const [draggingBg, setDraggingBg] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const workspaceInputRef = useRef<HTMLInputElement | null>(null);
-  const bgInputRef = useRef<HTMLInputElement | null>(null);
 
   const glassChrome = usePreferencesStore((s) => s.glassChrome);
-  const glassTint = usePreferencesStore((s) => s.glassTint);
+  const glassTintColor = usePreferencesStore((s) => s.glassTintColor);
   const rainbowAccent = usePreferencesStore((s) => s.rainbowAccent);
-  const backgroundKind = usePreferencesStore((s) => s.backgroundKind);
   const welcomeBgId = usePreferencesStore((s) => s.welcomeBackgroundId);
   const welcomeCycle = usePreferencesStore((s) => s.welcomeBackgroundCycle);
   const backgroundImageId = usePreferencesStore((s) => s.backgroundImageId);
-  const overlayEffect = usePreferencesStore((s) => s.overlayEffect);
-  const overlayEffectStrength = usePreferencesStore((s) => s.overlayEffectStrength);
-  const backgroundOpacity = usePreferencesStore((s) => s.backgroundOpacity);
-  const backgroundBlur = usePreferencesStore((s) => s.backgroundBlur);
+  const sidebarBgId = usePreferencesStore((s) => s.sidebarBackgroundId);
+  const sidebarImageId = usePreferencesStore((s) => s.sidebarBackgroundImageId);
   const glassBlocker = useGlassBlocker();
   const primary = getThemePrimary(themeId, resolvedMode, customThemes);
 
@@ -253,6 +280,19 @@ export function ThemesSection() {
     setPosterUrls(out);
     return () => Object.values(out).forEach((u) => URL.revokeObjectURL(u));
   }, [installedBgs]);
+
+  // Right-click > Remove background on a downloaded tile. Anything showing it
+  // moves off first, so no window is left pointing at a loop that is gone.
+  const removeLibraryBackground = async (id: string) => {
+    const pref = libraryPrefId(id);
+    if (welcomeBgId === pref) await setWelcomeBackgroundId("ward");
+    if (sidebarBgId === pref) await setSidebarBackgroundId(null);
+    try {
+      await uninstall(id);
+    } finally {
+      refreshInstalled();
+    }
+  };
 
   const handleThemeFiles = async (files: FileList | null) => {
     setImportError(null);
@@ -333,79 +373,6 @@ export function ThemesSection() {
     void deleteThemeFile(id);
   };
 
-  const onPickBgFile = () => bgInputRef.current?.click();
-
-  const handleBgFiles = async (files: FileList | null) => {
-    setBgError(null);
-    if (!files || files.length === 0) return;
-    const file = files[0];
-    if (!file.type.startsWith("image/")) {
-      setBgError(`${file.name}: not an image`);
-      return;
-    }
-    try {
-      const prev = backgroundImageId;
-      const { id } = await importBgImageFromFile(file);
-      await setBackgroundImageId(id);
-      await setBackgroundKind("image");
-      if (prev && prev !== id) await deleteBgImage(prev).catch(() => undefined);
-    } catch (e) {
-      setBgError(e instanceof Error ? e.message : "failed to import image");
-    }
-  };
-
-  const onRemoveBackground = async () => {
-    setBgError(null);
-    const prev = backgroundImageId;
-    await setBackgroundKind("none");
-    await setBackgroundImageId(null);
-    if (prev) await deleteBgImage(prev).catch(() => undefined);
-  };
-
-  // Choosing "None" only turns the background off. It used to delete the
-  // stored image as well, so flipping None -> Image to compare lost the
-  // picture; the image is removed by its own Remove button instead.
-  const onSetNone = async () => {
-    setBgError(null);
-    await setBackgroundKind("none");
-  };
-
-  const onActivateImage = async () => {
-    setBgError(null);
-    await setBackgroundKind("image");
-    // Nothing stored yet: go straight to the picker rather than showing an
-    // empty mode that needs a second click.
-    if (!backgroundImageId) onPickBgFile();
-  };
-
-  const onPickBgKind = (kind: BackgroundKind) => {
-    if (kind === "none") void onSetNone();
-    else void onActivateImage();
-  };
-
-  // A file dragged over a drop zone: highlight it while it is there. Leaving
-  // a child fires dragleave on the zone too, so only a leave to outside counts.
-  const dropZone = (
-    setDragging: (v: boolean) => void,
-    onFiles: (files: FileList) => void,
-  ) => ({
-    onDragOver: (e: React.DragEvent) => {
-      if (!e.dataTransfer.types.includes("Files")) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = "copy";
-      setDragging(true);
-    },
-    onDragLeave: (e: React.DragEvent) => {
-      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
-    },
-    onDrop: (e: React.DragEvent) => {
-      e.preventDefault();
-      setDragging(false);
-      onFiles(e.dataTransfer.files);
-    },
-  });
-
-  const activeGlass = GLASS_MODES.find((g) => g.id === glassChrome) ?? GLASS_MODES[0];
 
   return (
     <div className="flex flex-col gap-8">
@@ -512,7 +479,7 @@ export function ThemesSection() {
           data-setting-id="theme-palette"
           className={cn(
             "relative flex flex-col gap-4 rounded-xl transition-shadow",
-            draggingTheme && "ring-2 ring-brand/60 ring-offset-4 ring-offset-popover",
+            draggingTheme && "ring-2 ring-foreground/40 ring-offset-4 ring-offset-popover",
           )}
           {...dropZone(setDraggingTheme, (f) => void handleThemeFiles(f))}
         >
@@ -523,14 +490,6 @@ export function ThemesSection() {
             label="Nexis"
             hint="One contrast ramp across every hue."
             themes={nexisThemes}
-            themeId={themeId}
-            resolvedMode={resolvedMode}
-            onSelect={setThemeId}
-          />
-          <ThemeGroup
-            label="Community"
-            hint="Kept as their authors designed them."
-            themes={communityThemes}
             themeId={themeId}
             resolvedMode={resolvedMode}
             onSelect={setThemeId}
@@ -585,7 +544,7 @@ export function ThemesSection() {
       <Part
         id="glass"
         title="Glass"
-        description="Make windows, menus and dialogs translucent over a soft backdrop."
+        description="The sidebar, terminal, editors and panels turn to glass over your background. Vellum, Pulse and the other app windows blur whatever is behind them, Nexis or the desktop."
       >
         {glassBlocker && glassChrome !== "off" ? (
           <div className="flex items-start gap-2 rounded-lg border border-border/60 bg-muted/40 px-3 py-2 text-caption text-muted-foreground">
@@ -604,206 +563,50 @@ export function ThemesSection() {
               key={g.id}
               mode={g}
               primary={primary}
-              userTint={glassTint}
               selected={glassChrome === g.id}
               onSelect={() => void setGlassChrome(g.id)}
             />
           ))}
         </div>
-        <div
-          data-setting-id="glass-tint"
-          className={cn(
-            "rounded-lg border border-border/60 p-3 transition-opacity",
-            glassChrome === "off" && "opacity-60",
-          )}
-        >
-          <PrefSlider
-            label="Opacity"
-            description={
-              glassChrome === "off"
-                ? "Pick a glass style above to use this."
-                : `Starts from ${activeGlass.label}'s own look and moves every surface toward solid.`
-            }
-            value={glassTint}
-            commit={setGlassTint}
-            min={0}
-            max={1}
-            step={0.01}
-            format={(v) => (v === 0 ? "Style default" : `+${Math.round(v * 100)}%`)}
-            minLabel={`As ${activeGlass.label.toLowerCase()}`}
-            maxLabel="Solid"
-            resetTo={0}
-            disabled={glassChrome === "off"}
-          />
-        </div>
-      </Part>
-
-      {/* ── App background ────────────────────────────────────────────── */}
-      <Part
-        id="app-background"
-        title="Background"
-        description="A picture laid faintly over the whole window, kept light so text stays readable."
-      >
-        <div
-          data-setting-id="app-background"
-          className={cn(
-            "relative flex flex-col gap-3 rounded-xl transition-shadow",
-            draggingBg && "ring-2 ring-brand/60 ring-offset-4 ring-offset-popover",
-          )}
-          {...dropZone(setDraggingBg, (f) => void handleBgFiles(f))}
-        >
-          {draggingBg ? <DropHint>Drop an image to use it as the background</DropHint> : null}
-          <div role="radiogroup" aria-label="App background" className="grid grid-cols-2 gap-2">
-            {BG_KINDS.map((k) => (
-              <button
-                key={k.id}
-                type="button"
-                role="radio"
-                aria-checked={backgroundKind === k.id}
-                onClick={() => onPickBgKind(k.id)}
-                className={cn(
-                  "flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left transition-colors",
-                  backgroundKind === k.id
-                    ? "border-foreground/60 bg-card ring-1 ring-foreground/20"
-                    : "border-border/60 hover:border-border hover:bg-muted/30",
-                )}
-              >
-                <Icon name={k.icon} size="md" active={backgroundKind === k.id} />
-                <span className="flex min-w-0 flex-col">
-                  <span className="text-ui font-medium">{k.label}</span>
-                  <span className="truncate text-caption text-muted-foreground">{k.hint}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-
-          <input
-            ref={bgInputRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => {
-              void handleBgFiles(e.target.files);
-              e.target.value = "";
-            }}
-          />
-
-          {bgError ? <ErrorNote onDismiss={() => setBgError(null)}>{bgError}</ErrorNote> : null}
-
-          {backgroundKind === "image" ? (
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" className="h-7 px-2 text-caption" onClick={onPickBgFile}>
-                <Icon name="image" size="xs" />
-                {backgroundImageId ? "Change image…" : "Choose image…"}
-              </Button>
-              {backgroundImageId ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2 text-caption text-muted-foreground hover:text-destructive"
-                  onClick={() => void onRemoveBackground()}
-                >
-                  Remove image
-                </Button>
-              ) : (
-                <span className="text-caption text-muted-foreground">
-                  or drop one here. It is stored locally.
-                </span>
-              )}
-            </div>
-          ) : null}
-
-          {backgroundKind === "image" && backgroundImageId ? (
-            <div className="flex flex-col gap-4 rounded-lg border border-border/60 p-3">
-              <div data-setting-id="app-background-opacity">
-                <PrefSlider
-                  label="Strength"
-                  value={backgroundOpacity}
-                  commit={setBackgroundOpacity}
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  format={(v) => `${Math.round(v * 100)}%`}
-                  minLabel="Faint"
-                  maxLabel="Full"
-                />
-              </div>
-              <div data-setting-id="app-background-blur">
-                <PrefSlider
-                  label="Blur"
-                  value={backgroundBlur}
-                  commit={setBackgroundBlur}
-                  min={0}
-                  max={64}
-                  step={1}
-                  format={(v) => (v === 0 ? "Sharp" : `${v}px`)}
-                  minLabel="Sharp"
-                  maxLabel="Soft"
-                  resetTo={0}
-                />
-              </div>
-            </div>
-          ) : null}
-        </div>
-      </Part>
-
-      {/* ── Overlay effect ───────────────────────────────────────────── */}
-      {/* Its own part, not a background mode: the effect is drawn over the
-        * whole window, dialogs included, and runs alongside an image. */}
-      <Part
-        id="effects"
-        title="Overlay effect"
-        description="A moving effect drawn faintly over the whole window, on top of panes and dialogs. Works alongside a background image."
-      >
-        <div
-          data-setting-id="overlay-effect"
-          role="radiogroup"
-          aria-label="Overlay effect"
-          className="grid grid-cols-4 gap-2"
-        >
-          <PreviewTile
-            label="Off"
-            description="No effect"
-            selected={overlayEffect === null}
-            onSelect={() => void setOverlayEffect(null)}
-            background="var(--muted)"
-          />
-          {ANIMATED_BG_DEFS.map((opt) => (
-            <PreviewTile
-              key={opt.id}
-              label={opt.label}
-              description={opt.description}
-              background={animBgPreview(opt.id, primary)}
-              selected={overlayEffect === opt.id}
-              onSelect={() => void setOverlayEffect(opt.id)}
-            />
-          ))}
-        </div>
-        {overlayEffect ? (
+        {glassChrome === "tinted" ? (
           <div
-            data-setting-id="overlay-effect-strength"
-            className="rounded-lg border border-border/60 p-3"
+            data-setting-id="glass-tint"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 p-3"
           >
-            <PrefSlider
-              label="Strength"
-              value={overlayEffectStrength}
-              commit={setOverlayEffectStrength}
-              min={0}
-              max={1}
-              step={0.01}
-              format={(v) => `${Math.round(v * 100)}%`}
-              minLabel="Faint"
-              maxLabel="Full"
-            />
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-ui text-foreground/85">Tint colour</span>
+              <span className="text-caption text-muted-foreground">
+                What Tinted glass leans toward. Each style sets its own opacity.
+              </span>
+            </span>
+            <div className="flex items-center gap-2">
+              {glassTintColor ? (
+                <ColorWell
+                  label="Glass tint colour"
+                  value={glassTintColor}
+                  onChange={(next) => setGlassTintColor(next)}
+                />
+              ) : null}
+              <Segmented
+                label="Glass tint"
+                value={glassTintColor ? "custom" : "theme"}
+                options={COLOR_SOURCES}
+                onChange={(v) =>
+                  // Custom starts from the theme's accent, so switching does
+                  // not change the look until a colour is picked.
+                  void setGlassTintColor(v === "custom" ? primary : null)
+                }
+              />
+            </div>
           </div>
         ) : null}
       </Part>
 
-      {/* ── Welcome screen ───────────────────────────────────────────── */}
+      {/* ── Background ────────────────────────────────────────────────── */}
       <Part
-        id="welcome-background"
-        title="Welcome screen"
-        description="The scene shown when no tab is open."
+        id="app-background"
+        title="Background"
+        description="The welcome screen, and with glass on, what every pane between the title bar and the status bar is glass over."
         actions={
           <Button
             variant="outline"
@@ -816,35 +619,21 @@ export function ThemesSection() {
           </Button>
         }
       >
-        <div
-          data-setting-id="welcome-background"
-          role="radiogroup"
-          aria-label="Welcome screen background"
-          className="grid grid-cols-3 gap-2"
-        >
-          {WELCOME_BG_ORDER.map((id) => (
-            <PreviewTile
-              key={id}
-              label={WELCOME_BG_LABELS[id]}
-              selected={welcomeBgId === id}
-              onSelect={() => void setWelcomeBackgroundId(id)}
-              background={welcomeBgPreview(id, primary)}
-            />
-          ))}
-          {installedBgs.map((b) => (
-            <PreviewTile
-              key={b.id}
-              label={b.name}
-              selected={welcomeBgId === libraryPrefId(b.id)}
-              onSelect={() => void setWelcomeBackgroundId(libraryPrefId(b.id))}
-              background={
-                posterUrls[b.id]
-                  ? `center / cover no-repeat url("${posterUrls[b.id]}")`
-                  : "var(--muted)"
-              }
-            />
-          ))}
-        </div>
+        <BackgroundPicker
+          settingId="app-background"
+          label="Background"
+          value={welcomeBgId}
+          imageId={backgroundImageId}
+          installed={installedBgs}
+          posterUrls={posterUrls}
+          primary={primary}
+          onSelect={(id) => void setWelcomeBackgroundId(id ?? "ward")}
+          onRemoveLibrary={removeLibraryBackground}
+          onImage={async (id) => {
+            await setBackgroundImageId(id);
+            await setWelcomeBackgroundId(id ? "image" : "ward");
+          }}
+        />
         {libraryOpen && (
           <BackgroundLibraryDialog
             open
@@ -852,10 +641,9 @@ export function ThemesSection() {
             onChanged={refreshInstalled}
           />
         )}
-
         <SettingRow
           title="Cycle backgrounds"
-          description="Show the next one each time the welcome screen appears, downloaded ones included. Picking one above starts the cycle from it."
+          description="Show the next one each time the welcome screen appears, downloaded ones included. Your own image stays put."
         >
           <Switch
             aria-label="Cycle backgrounds"
@@ -863,8 +651,181 @@ export function ThemesSection() {
             onCheckedChange={(v) => void setWelcomeBackgroundCycle(v)}
           />
         </SettingRow>
+
+        <div data-setting-id="sidebar-background" className="flex flex-col gap-2 pt-2">
+          <GroupLabel label="Sidebar" hint="A background of its own for the whole sidebar." />
+          <BackgroundPicker
+            settingId="sidebar-background-tiles"
+            label="Sidebar background"
+            value={sidebarBgId}
+            imageId={sidebarImageId}
+            installed={installedBgs}
+            posterUrls={posterUrls}
+            primary={primary}
+            shared
+            onSelect={(id) => void setSidebarBackgroundId(id)}
+            onRemoveLibrary={removeLibraryBackground}
+            onImage={async (id) => {
+              await setSidebarBackgroundImageId(id);
+              await setSidebarBackgroundId(id ? "image" : null);
+            }}
+          />
+        </div>
       </Part>
+
+      {/* ── Overlay effect ───────────────────────────────────────────── */}
+      <EffectsPart primary={primary} />
     </div>
+  );
+}
+
+// ─── Overlay effect ──────────────────────────────────────────────────────────
+
+/** Stable keys for the three fixed colour slots (never reordered). */
+const EFFECT_COLOR_SLOTS = ["first", "second", "third"] as const;
+
+const COLOR_SOURCES: { id: "theme" | "custom"; label: string; icon: IconName }[] = [
+  { id: "theme", label: "Theme", icon: "theme" },
+  { id: "custom", label: "Custom", icon: "brush" },
+];
+
+/**
+ * Its own part, not a background mode: the effect is drawn over the whole
+ * window, dialogs included, and runs alongside a background image. Colours
+ * follow the theme until the user picks their own three.
+ */
+function EffectsPart({ primary }: { primary: string }) {
+  const overlayEffect = usePreferencesStore((s) => s.overlayEffect);
+  const overlayEffectStrength = usePreferencesStore((s) => s.overlayEffectStrength);
+  const customColors = usePreferencesStore((s) => s.overlayEffectColors);
+  const themeColors = themeEffectColors(primary);
+  const colors = customColors ?? themeColors;
+
+  return (
+    <Part
+      id="effects"
+      title="Overlay effect"
+      description="A moving effect drawn faintly over the whole window, on top of panes and dialogs. Works alongside a background image."
+    >
+      <div
+        data-setting-id="overlay-effect"
+        role="radiogroup"
+        aria-label="Overlay effect"
+        className="grid grid-cols-4 gap-2"
+      >
+        <PreviewTile
+          label="Off"
+          selected={overlayEffect === null}
+          onSelect={() => void setOverlayEffect(null)}
+          background="var(--muted)"
+        />
+        {ANIMATED_BG_DEFS.map((opt) => (
+          <PreviewTile
+            key={opt.id}
+            label={opt.label}
+            background={animBgPreview(opt.id, colors)}
+            selected={overlayEffect === opt.id}
+            onSelect={() => void setOverlayEffect(opt.id)}
+          />
+        ))}
+      </div>
+      {overlayEffect ? (
+        <div className="flex flex-col gap-4 rounded-lg border border-border/60 p-3">
+          <div data-setting-id="overlay-effect-strength">
+            <PrefSlider
+              label="Strength"
+              value={overlayEffectStrength}
+              commit={setOverlayEffectStrength}
+              min={0}
+              max={1}
+              step={0.01}
+              format={(v) => `${Math.round(v * 100)}%`}
+              minLabel="Faint"
+              maxLabel="Full"
+            />
+          </div>
+          <div
+            data-setting-id="overlay-effect-colors"
+            className="flex flex-wrap items-center justify-between gap-3"
+          >
+            <span className="text-ui text-foreground/85">Colours</span>
+            <div className="flex items-center gap-2">
+              {customColors ? (
+                <div className="flex items-center gap-1.5">
+                  {customColors.map((c, i) => (
+                    <ColorWell
+                      key={EFFECT_COLOR_SLOTS[i]}
+                      label={`Effect colour ${i + 1}`}
+                      value={c}
+                      onChange={(next) => {
+                        const out = [...customColors] as [string, string, string];
+                        out[i] = next;
+                        return setOverlayEffectColors(out);
+                      }}
+                    />
+                  ))}
+                </div>
+              ) : null}
+              <Segmented
+                label="Effect colours"
+                value={customColors ? "custom" : "theme"}
+                options={COLOR_SOURCES}
+                onChange={(v) =>
+                  // Custom starts from the theme's colours, so switching does
+                  // not change the look until a colour is actually picked.
+                  void setOverlayEffectColors(v === "custom" ? themeColors : null)
+                }
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </Part>
+  );
+}
+
+/**
+ * A native colour picker. It fires on every movement of the picker, so the
+ * swatch follows locally and the preference is written once the picker has
+ * been still for a moment.
+ */
+function ColorWell({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (hex: string) => Promise<void> | void;
+}) {
+  // The swatch follows the picker locally until the write lands, then the
+  // stored value takes over again.
+  const [draft, setDraft] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+  return (
+    <label
+      className="relative size-7 cursor-pointer overflow-hidden rounded-md border border-border/80 shadow-sm"
+      style={{ background: draft ?? value }}
+      title={label}
+    >
+      <input
+        type="color"
+        aria-label={label}
+        value={draft ?? value}
+        onChange={(e) => {
+          const next = e.target.value;
+          setDraft(next);
+          if (timer.current) clearTimeout(timer.current);
+          timer.current = setTimeout(() => {
+            void Promise.resolve(onChange(next)).finally(() => setDraft(null));
+          }, 150);
+        }}
+        className="absolute inset-0 size-full cursor-pointer opacity-0"
+      />
+    </label>
   );
 }
 
@@ -878,7 +839,7 @@ function Part({
   actions,
   children,
 }: {
-  id: (typeof PARTS)[number]["id"];
+  id: PartId;
   title: string;
   description?: string;
   actions?: ReactNode;
@@ -907,11 +868,14 @@ function Part({
 }
 
 /**
- * Sticky shortcuts to the four parts. The highlighted one is the part nearest
- * the top of the scroll area, so it doubles as a "you are here".
+ * Sticky shortcuts to the parts, as page tabs (GlidingTabs, the design
+ * system's page-tab strip). The selected one is the part nearest the top of
+ * the scroll area, so it doubles as a "you are here". Without glass it has no
+ * box of its own, only a fade of the dialog colour; under glass it floats as
+ * a tinted glass pill over the content scrolling beneath it.
  */
 function JumpBar() {
-  const [current, setCurrent] = useState<string>(PARTS[0].id);
+  const [current, setCurrent] = useState<PartId>(PARTS[0].id);
   const barRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -919,7 +883,7 @@ function JumpBar() {
     if (!scroller) return;
     const onScroll = () => {
       const top = scroller.getBoundingClientRect().top + 72;
-      let best: string = PARTS[0].id;
+      let best: PartId = PARTS[0].id;
       for (const p of PARTS) {
         const el = document.getElementById(`themes-${p.id}`);
         if (el && el.getBoundingClientRect().top <= top) best = p.id;
@@ -936,32 +900,18 @@ function JumpBar() {
   }, []);
 
   return (
-    <div
-      ref={barRef}
-      className="sticky -top-6 z-20 -mx-2 -my-4 bg-popover/85 px-2 py-2 backdrop-blur-md"
-    >
-      <nav aria-label="Theme settings" className="flex gap-1">
-        {PARTS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            aria-current={current === p.id ? "true" : undefined}
-            onClick={() =>
-              document
-                .getElementById(`themes-${p.id}`)
-                ?.scrollIntoView({ behavior: "smooth", block: "start" })
-            }
-            className={cn(
-              "rounded-full px-3 py-1 text-caption transition-colors",
-              current === p.id
-                ? "bg-accent font-medium text-accent-foreground"
-                : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-            )}
-          >
-            {p.label}
-          </button>
-        ))}
-      </nav>
+    <div ref={barRef} className="nexis-jump-bar sticky -top-6 z-20 -mx-2 -my-4 px-2 pt-2 pb-5">
+      <div className="nexis-jump-pill inline-flex rounded-xl p-1">
+        <GlidingTabs
+          size="lg"
+          label="Theme settings"
+          tabs={PARTS}
+          value={current}
+          onChange={(id) =>
+            document.getElementById(`themes-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })
+          }
+        />
+      </div>
     </div>
   );
 }
@@ -1028,7 +978,7 @@ function ErrorNote({ children, onDismiss }: { children: ReactNode; onDismiss: ()
 function DropHint({ children }: { children: ReactNode }) {
   return (
     <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-popover/80 backdrop-blur-sm">
-      <span className="flex items-center gap-2 rounded-full border border-brand/50 bg-popover px-3 py-1.5 text-ui">
+      <span className="flex items-center gap-2 rounded-full border border-foreground/30 bg-popover px-3 py-1.5 text-ui">
         <Icon name="upload" size="sm" />
         {children}
       </span>
@@ -1037,24 +987,167 @@ function DropHint({ children }: { children: ReactNode }) {
 }
 
 /**
+ * One background picker: Ward, Dark Veil, the downloaded loops and your own
+ * picture, as tiles. The main background and the sidebar's share it; the
+ * sidebar adds a "Shared" tile (`shared`, value `null`) for no background of
+ * its own. Your picture is chosen from a file or dropped on the tiles, and
+ * stored locally (bgImageStore); replacing or removing it deletes the old one.
+ */
+function BackgroundPicker({
+  settingId,
+  label,
+  value,
+  imageId,
+  installed,
+  posterUrls,
+  primary,
+  shared = false,
+  onSelect,
+  onRemoveLibrary,
+  onImage,
+}: {
+  settingId: string;
+  label: string;
+  value: WelcomeBgId | null;
+  imageId: string | null;
+  installed: InstalledSummary[];
+  posterUrls: Record<string, string>;
+  primary: string;
+  shared?: boolean;
+  onSelect: (id: WelcomeBgId | null) => void;
+  /** Delete a downloaded loop (right-click on its tile). */
+  onRemoveLibrary: (id: string) => Promise<void>;
+  /** Store a new picture id (or `null` to remove it) and select accordingly. */
+  onImage: (id: string | null) => Promise<void>;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const imageUrl = useBgImageUrl(imageId);
+
+  const importFile = async (files: FileList | null) => {
+    setError(null);
+    const file = files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setError(`${file.name}: not an image`);
+      return;
+    }
+    try {
+      const prev = imageId;
+      const { id } = await importBgImageFromFile(file);
+      await onImage(id);
+      if (prev && prev !== id) await deleteBgImage(prev).catch(() => undefined);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "failed to import image");
+    }
+  };
+
+  const removeImage = async () => {
+    setError(null);
+    const prev = imageId;
+    await onImage(null);
+    if (prev) await deleteBgImage(prev).catch(() => undefined);
+  };
+
+  return (
+    <div
+      className={cn(
+        "relative flex flex-col gap-3 rounded-xl transition-shadow",
+        dragging && "ring-2 ring-foreground/40 ring-offset-4 ring-offset-popover",
+      )}
+      {...dropZone(setDragging, (f) => void importFile(f))}
+    >
+      {dragging ? <DropHint>Drop an image to use it</DropHint> : null}
+      <div data-setting-id={settingId} role="radiogroup" aria-label={label} className="grid grid-cols-4 gap-2">
+        {shared ? (
+          <PreviewTile
+            label="Shared"
+            description="The main background"
+            selected={value === null}
+            onSelect={() => onSelect(null)}
+            background="var(--muted)"
+          />
+        ) : null}
+        {WELCOME_BG_ORDER.map((id) => (
+          <PreviewTile
+            key={id}
+            label={WELCOME_BG_LABELS[id]}
+            selected={value === id}
+            onSelect={() => onSelect(id)}
+            background={welcomeBgPreview(id, primary)}
+          />
+        ))}
+        {installed.map((b) => (
+          <PreviewTile
+            key={b.id}
+            label={b.name}
+            selected={value === libraryPrefId(b.id)}
+            onSelect={() => onSelect(libraryPrefId(b.id))}
+            onRemove={() => void onRemoveLibrary(b.id)}
+            removeLabel="Remove background"
+            background={
+              posterUrls[b.id] ? `center / cover no-repeat url("${posterUrls[b.id]}")` : "var(--muted)"
+            }
+          />
+        ))}
+        <PreviewTile
+          label="Your image"
+          description={imageId ? "Stored locally" : "Choose or drop one"}
+          selected={value === "image" && !!imageId}
+          onSelect={() => (imageId ? onSelect("image") : inputRef.current?.click())}
+          onRemove={imageId ? () => void removeImage() : undefined}
+          removeLabel="Remove image"
+          background={imageUrl ? `center / cover no-repeat url("${imageUrl}")` : "var(--muted)"}
+        />
+      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          void importFile(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      {error ? <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote> : null}
+      {imageId ? (
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" className="h-7 px-2 text-caption" onClick={() => inputRef.current?.click()}>
+            <Icon name="image" size="xs" />
+            Change image…
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2 text-caption text-muted-foreground hover:text-destructive"
+            onClick={() => void removeImage()}
+          >
+            Remove image
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
  * A window-material preview: a theme-coloured blob behind a pane drawn with
- * the preset's own opacity and blur, pulled toward solid by the user's
- * opacity setting exactly as `glass.css` pulls the real shell.
+ * the preset's own opacity and blur, as `glass.css` draws the real panes.
  */
 function GlassTile({
   mode,
   primary,
-  userTint,
   selected,
   onSelect,
 }: {
   mode: (typeof GLASS_MODES)[number];
   primary: string;
-  userTint: number;
   selected: boolean;
   onSelect: () => void;
 }) {
-  const shell = mode.id === "off" ? 1 : mode.shell + (1 - mode.shell) * userTint;
+  const shell = mode.id === "off" ? 1 : mode.shell;
   return (
     <button
       type="button"
@@ -1089,7 +1182,7 @@ function GlassTile({
       </div>
       <span className="flex items-center gap-1 px-0.5 text-ui font-medium">
         {mode.label}
-        {selected ? <Icon name="check" size="xs" className="text-brand" /> : null}
+        {selected ? <Icon name="check" size="xs" className="text-foreground/70" /> : null}
       </span>
       <span className="px-0.5 text-micro leading-tight text-muted-foreground">
         {mode.description}
@@ -1104,14 +1197,19 @@ function PreviewTile({
   selected,
   onSelect,
   background,
+  onRemove,
+  removeLabel = "Remove",
 }: {
   label: string;
   description?: string;
   selected: boolean;
   onSelect: () => void;
   background: string;
+  /** Offered on right-click when set. */
+  onRemove?: () => void;
+  removeLabel?: string;
 }) {
-  return (
+  const tile = (
     <button
       type="button"
       role="radio"
@@ -1127,22 +1225,67 @@ function PreviewTile({
       <div aria-hidden className="h-14 w-full rounded-md" style={{ background }} />
       <span className="flex items-center gap-1 px-0.5 text-ui font-medium">
         <span className="truncate">{label}</span>
-        {selected ? <Icon name="check" size="xs" className="shrink-0 text-brand" /> : null}
+        {selected ? <Icon name="check" size="xs" className="shrink-0 text-foreground/70" /> : null}
       </span>
       {description ? (
         <span className="truncate px-0.5 text-micro text-muted-foreground">{description}</span>
       ) : null}
     </button>
   );
+  if (!onRemove) return tile;
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{tile}</ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuItem variant="destructive" onSelect={onRemove}>
+          <Icon name="delete" size="sm" />
+          {removeLabel}
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
 }
 
 /** Swatch for one welcome background. */
+/** A static CSS sketch of each built-in background, for the tiles. */
 function welcomeBgPreview(id: BuiltinWelcomeBgId, primary: string): string {
-  if (id === "ward") {
-    // Rings of glyphs round the mark: a ring of the accent on the field.
-    return `radial-gradient(circle at 50% 50%, transparent 0 34%, ${primary} 36% 40%, transparent 42%), repeating-linear-gradient(90deg, color-mix(in oklab, var(--muted-foreground) 30%, transparent) 0 1px, transparent 1px 5px), #0a0a1a`;
+  const night = "#0a0a1a";
+  const [c0, c1, c2] = themeEffectColors(primary);
+  switch (id) {
+    case "ward":
+      // Rings of glyphs round the mark: a ring of the accent on the field.
+      return `radial-gradient(circle at 50% 50%, transparent 0 34%, ${primary} 36% 40%, transparent 42%), repeating-linear-gradient(90deg, color-mix(in oklab, var(--muted-foreground) 30%, transparent) 0 1px, transparent 1px 5px), ${night}`;
+    case "darkveil":
+      return `linear-gradient(135deg, ${night} 0%, ${primary} 55%, ${night} 100%)`;
+    case "silk":
+    case "slicedwaves":
+    case "plasmawave":
+      return `repeating-linear-gradient(115deg, ${night} 0 10%, color-mix(in oklab, ${c0} 60%, ${night}) 18%, ${c1} 22%, ${night} 32%)`;
+    case "threads":
+    case "floatinglines":
+    case "ghostfibers":
+      return `repeating-linear-gradient(170deg, transparent 0 7px, color-mix(in oklab, ${c1} 70%, transparent) 7px 8px), ${night}`;
+    case "beams":
+    case "gradientblinds":
+    case "microslats":
+      return `repeating-linear-gradient(90deg, ${night} 0 8px, color-mix(in oklab, ${c0} 65%, ${night}) 8px 16px), linear-gradient(${c1}, ${night})`;
+    case "prismaticburst":
+      return `repeating-conic-gradient(from 0deg at 50% 50%, ${c0} 0deg 8deg, ${night} 8deg 20deg, ${c2} 20deg 26deg, ${night} 26deg 40deg)`;
+    case "pixelblast":
+    case "dither":
+    case "acidsquares":
+    case "holomosaic":
+      return `conic-gradient(${c0} 25%, ${night} 0 50%, ${c1} 0 75%, ${night} 0) 0 0 / 8px 8px`;
+    case "faultyterminal":
+    case "crtwarp":
+      return `repeating-linear-gradient(0deg, color-mix(in oklab, ${c1} 40%, transparent) 0 1px, transparent 1px 3px), radial-gradient(circle at 50% 50%, color-mix(in oklab, ${c0} 50%, ${night}) 0%, ${night} 75%)`;
+    case "patternwaves":
+      return `radial-gradient(circle at 50% 120%, transparent 0 20%, ${c0} 21% 23%, transparent 24% 34%, ${c1} 35% 37%, transparent 38%), ${night}`;
+    case "plasma":
+    case "grainient":
+    case "ferrofluid":
+      return `radial-gradient(circle at 30% 40%, ${c1} 0%, transparent 40%), radial-gradient(circle at 70% 60%, ${c0} 0%, transparent 45%), ${night}`;
   }
-  return `linear-gradient(135deg, #0a0a1a 0%, ${primary} 55%, #0a0a1a 100%)`;
 }
 
 function GroupLabel({ label, hint }: { label: string; hint?: string }) {
@@ -1193,9 +1336,6 @@ function ThemeGroup({
           const swatchAccent = c?.primary ?? c?.accent ?? "var(--accent)";
           const swatchMuted = c?.muted ?? "var(--muted)";
           const selected = themeId === t.id;
-          const subtitle = t.author
-            ? `by ${t.author}`
-            : (t.description ?? null);
           return (
             // The card is a plain container, not a button: it holds Edit and
             // Remove, and a control nested inside a button loses its own
@@ -1232,14 +1372,9 @@ function ThemeGroup({
                   <span className="flex items-center gap-1 text-ui font-medium">
                     <span className="truncate">{t.name}</span>
                     {selected ? (
-                      <Icon name="check" size="xs" className="shrink-0 text-brand" />
+                      <Icon name="check" size="xs" className="shrink-0 text-foreground/70" />
                     ) : null}
                   </span>
-                  {subtitle ? (
-                    <span className="truncate text-caption text-muted-foreground">
-                      {subtitle}
-                    </span>
-                  ) : null}
                 </div>
               </button>
               {onEdit && onRemove ? (

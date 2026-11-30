@@ -3577,11 +3577,6 @@
 {"file":"src/modules/theme/themes/acid.ts","line":1,"kind":"source-file","owner":"design","concern":"design","detail":"src/modules/theme","test":false}
 {"file":"src/modules/theme/themes/aurelian.ts","line":1,"kind":"source-file","owner":"design","concern":"design","detail":"src/modules/theme","test":false}
 {"file":"src/modules/theme/themes/cinder.ts","line":1,"kind":"source-file","owner":"design","concern":"design","detail":"src/modules/theme","test":false}
-{"file":"src/modules/theme/themes/community/catppuccin.ts","line":1,"kind":"source-file","owner":"design","concern":"design","detail":"src/modules/theme","test":false}
-{"file":"src/modules/theme/themes/community/gruvbox.ts","line":1,"kind":"source-file","owner":"design","concern":"design","detail":"src/modules/theme","test":false}
-{"file":"src/modules/theme/themes/community/nord.ts","line":1,"kind":"source-file","owner":"design","concern":"design","detail":"src/modules/theme","test":false}
-{"file":"src/modules/theme/themes/community/rose-pine.ts","line":1,"kind":"source-file","owner":"design","concern":"design","detail":"src/modules/theme","test":false}
-{"file":"src/modules/theme/themes/community/tokyo-night.ts","line":1,"kind":"source-file","owner":"design","concern":"design","detail":"src/modules/theme","test":false}
 {"file":"src/modules/theme/themes/cyanotype.ts","line":1,"kind":"source-file","owner":"design","concern":"design","detail":"src/modules/theme","test":false}
 {"file":"src/modules/theme/themes/glacier.ts","line":1,"kind":"source-file","owner":"design","concern":"design","detail":"src/modules/theme","test":false}
 {"file":"src/modules/theme/themes/halcyon.ts","line":1,"kind":"source-file","owner":"design","concern":"design","detail":"src/modules/theme","test":false}

@@ -25,12 +25,6 @@ const FOLDER_COLORS: Record<string, { dark: string; light: string }> = {
   "ultramarine":   { dark: "#96acff", light: "#4759d1" },
   "ultraviolet":   { dark: "#d190ff", light: "#8a3db8" },
   "synthwave":     { dark: "#fd7ad6", light: "#aa2b8a" },
-  // Community themes.
-  "tokyo-night":   { dark: "#7aa2f7", light: "#4B80E8" },
-  "catppuccin":    { dark: "#cba6f7", light: "#8839ef" },
-  "nord":          { dark: "#81a1c1", light: "#5e81ac" },
-  "gruvbox":       { dark: "#d79921", light: "#b57614" },
-  "rose-pine":     { dark: "#c4a7e7", light: "#b4637a" },
 };
 
 const FALLBACK = FOLDER_COLORS["nexis-default"];

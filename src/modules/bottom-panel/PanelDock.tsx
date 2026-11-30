@@ -101,8 +101,10 @@ export function PanelDock({ workspace, renderBuiltin, suppressed }: Props) {
         <div
           inert={!shown}
           aria-hidden={!shown}
+          // Solid over the background normally; a glass pane under glass.
+          data-glass-surface="pane"
           className={cn(
-            "flex shrink-0 flex-col overflow-hidden",
+            "flex shrink-0 flex-col overflow-hidden bg-background",
             shown ? "border-t border-border/60" : "invisible pointer-events-none",
             shown && maximized && "absolute inset-0 z-30 border-t-0",
           )}

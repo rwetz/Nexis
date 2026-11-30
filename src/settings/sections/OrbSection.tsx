@@ -62,7 +62,6 @@ export function OrbSection() {
                 {current.label}
                 {current.themed ? <ThemeChip /> : null}
               </div>
-              <div className="text-caption leading-relaxed text-muted-foreground">{current.note}</div>
             </div>
             <div role="radiogroup" aria-label="Preview state" className="flex gap-1">
               {ORB_STATES.map((st) => (

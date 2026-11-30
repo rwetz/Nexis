@@ -97,6 +97,7 @@ import { onAtlasHostAction } from "@/modules/atlas/repos/hostBridge";
 import { desktopWindow } from "@/platform/desktop";
 import { toast } from "sonner";
 import { WelcomeScreen } from "./WelcomeScreen";
+import { MainBackground, SidebarBackground } from "@/modules/welcome/AppBackground";
 import { usePreferencesStore } from "@/modules/settings/preferences";
 import {
   useQuickTerminalDismiss,
@@ -1997,7 +1998,9 @@ function MainApp() {
   const workspaceSurface = tabs.length === 0 ? (
     <WelcomeScreen onNewTerminal={openNewTab} />
   ) : (
-    <div className="relative h-full min-h-0">
+    // The tabs' area is one pane of glass over the background when glass is
+    // on; the welcome screen, above, is the background bare.
+    <div data-glass-surface="pane" className="relative h-full min-h-0">
       <div
         className={cn(
           "absolute inset-0 px-3 pt-2 pb-2",
@@ -2186,8 +2189,10 @@ function MainApp() {
               fixed-position hit strips away from the real window edges. */}
           <WindowResizeEdges />
           {/* display:none (not unmount) so header search state and the
-              SearchInline ref survive toggling zen. */}
-          <div className={zenMode ? "hidden" : "contents"}>
+              SearchInline ref survive toggling zen. A zoomed box rather
+              than display:contents (which has no box for `zoom` to scale):
+              the title bar and status bar scale with the UI like the rest. */}
+          <div className={zenMode ? "hidden" : "zoom-content shrink-0"}>
           <Header
             tabs={tabs}
             activeId={activeId}
@@ -2218,10 +2223,14 @@ function MainApp() {
           />
           </div>
 
-          <main className="zoom-content flex min-h-0 flex-1 flex-col">
+          <main className="zoom-content relative flex min-h-0 flex-1 flex-col">
+            {/* One background for everything between the title bar and the
+                status bar: the welcome screen bare, and under the glass
+                panes when glass is on. */}
+            <MainBackground bare={tabs.length === 0} />
             <ResizablePanelGroup
               orientation="horizontal"
-              className="min-h-0 flex-1"
+              className="relative min-h-0 flex-1"
             >
               <ResizablePanel
                 id="sidebar"
@@ -2235,7 +2244,8 @@ function MainApp() {
                   if (size.inPixels > 0) persistSidebarWidth(size.inPixels);
                 }}
               >
-                <div className="flex h-full min-h-0 flex-col border-r border-border/60 bg-card">
+                <div data-glass-surface="pane" className="relative isolate flex h-full min-h-0 flex-col border-r border-border/60 bg-card">
+                  <SidebarBackground />
                   <div className="min-h-0 flex-1">
                     <ErrorBoundary>
                     <PanelHost view={sidebarView} pendingViews={CAPABILITY_VIEWS} onShowExplorer={() => persistSidebarView("explorer")} fallback={isPluginPanelViewId(sidebarView) ? (
@@ -2333,7 +2343,7 @@ function MainApp() {
             </ResizablePanelGroup>
           </main>
 
-          <div className={zenMode ? "hidden" : "contents"}>
+          <div className={zenMode ? "hidden" : "zoom-content shrink-0"}>
           <StatusBar
             cwd={activeCwd}
             filePath={activeFilePath}

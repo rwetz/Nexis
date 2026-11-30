@@ -41,7 +41,7 @@ export function MetricChart({
   const wrapRef = useRef<HTMLDivElement | null>(null);
   // A dependency of the redraw: app zoom changes the effective backing scale
   // without changing any CSS-pixel size, so ResizeObserver never fires.
-  const zoomLevel = usePreferencesStore((s) => s.zoomLevel);
+  const zoomLevel = usePreferencesStore((s) => s.appZoom);
   const height = hero ? 132 : 68;
 
   useEffect(() => {
@@ -207,7 +207,7 @@ export function CompareChart({
   const tick = useMlStore((s) => s.seriesTick);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
-  const zoomLevel = usePreferencesStore((s) => s.zoomLevel);
+  const zoomLevel = usePreferencesStore((s) => s.appZoom);
   const height = 84;
   const runsKey = runs.map((r) => `${r.id}:${r.color}`).join("|");
 

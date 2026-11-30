@@ -16,6 +16,7 @@ Every user-facing preference write goes through `writePref(key, value)` (`store.
 - `loadPreferences()`: one-shot read of all prefs into a `Preferences` object
 - `onPreferencesChange(cb)`: the subscription seam. Dual-source by design: `store.onChange` catches same-process writes immediately; the `nexis://prefs-changed` listener catches cross-window writes. It maps raw store keys → `Preferences` field names via an explicit map: **a new pref key must be added to that map** or cross-window updates for it are dropped silently.
 - `preferences.ts:usePreferencesStore`, the Zustand store components read; hydrates via `loadPreferences` and stays current via the subscription. `readBgFastPath()` exists for pre-hydration paint.
+- **`appZoom` is runtime-only state in that store**, not a preference: the zoom this window applies, i.e. `zoomLevel`, or `autoZoomFor(screen.width)` when `zoomAuto` is on. Per window because windows can sit on different monitors; `refitZoom()` re-fits it and `useZoom` calls that on DPI change, resize and focus. Anything that sizes itself to the app zoom reads `appZoom`, never `zoomLevel`, or it ignores fit-to-screen.
 
 ## Adding a new preference: checklist
 

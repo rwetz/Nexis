@@ -14,7 +14,7 @@ type Props = {
 
 export function TerminalSuggestionOverlay({ text, x, y }: Props) {
   const fontFamily = usePreferencesStore((s) => s.terminalFontFamily);
-  const fontSize = usePreferencesStore((s) => s.terminalFontSize * s.zoomLevel);
+  const fontSize = usePreferencesStore((s) => s.terminalFontSize * s.appZoom);
   const letterSpacing = usePreferencesStore((s) => s.terminalLetterSpacing);
 
   return (

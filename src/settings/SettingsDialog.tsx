@@ -82,7 +82,7 @@ const TAB_GROUPS: TabGroup[] = [
         icon: "theme",
         component: ThemesSection,
         keywords:
-          "theme colors palette glass translucent frosted tint wallpaper background welcome appearance dark light community themes your themes halcyon meridian cinder aurelian thicket vermillion hotwire tangerine sulfur acid absinthe cyanotype glacier ultramarine ultraviolet synthwave",
+          "theme colors palette glass translucent frosted tint wallpaper background welcome appearance dark light your themes halcyon meridian cinder aurelian thicket vermillion hotwire tangerine sulfur acid absinthe cyanotype glacier ultramarine ultraviolet synthwave",
       },
       {
         id: "privacy",
@@ -382,13 +382,15 @@ export function SettingsDialog() {
       <DialogPortal>
         <DialogOverlay />
         <DialogPrimitive.Content
+          data-slot="dialog-content"
           className={[
             // base positioning & shape
             "fixed top-1/2 left-1/2 z-50 -translate-x-1/2 -translate-y-1/2",
             "flex overflow-hidden",
             "w-[min(920px,calc(100vw-2rem))] h-[min(700px,calc(100vh-4rem))]",
-            // The blur lives on THIS element, which is the one that carries
-            // the radius — so it is clipped to the rounded rectangle rather
+            // When glass is on, the blur lives on THIS element (glass.css
+            // targets its data-slot), which is the one that carries the
+            // radius — so it is clipped to the rounded rectangle rather
             // than painting a square plate behind it. A backdrop-filter on a
             // child, or on a sibling sized to the dialog, is not clipped by
             // an ancestor's border-radius and shows its corners.
@@ -396,7 +398,11 @@ export function SettingsDialog() {
             // `isolate` keeps the blur sampling the page behind the dialog
             // rather than compositing with the overlay stacked above it.
             "isolate rounded-2xl text-popover-foreground",
-            "bg-popover/85 supports-backdrop-filter:backdrop-blur-xl",
+            // Opaque unless window glass is on: glass.css frosts anything
+            // marked data-slot="dialog-content" under html[data-glass-chrome],
+            // and with glass off a translucent dialog was glass the user
+            // had not asked for.
+            "bg-popover",
             "shadow-xl ring-1 ring-foreground/8",
             // entry/exit animation
             "duration-100 outline-none",
@@ -437,7 +443,9 @@ export function SettingsDialog() {
                   onKeyDown={onSearchKeyDown}
                   placeholder="Search settings"
                   aria-label="Search settings"
-                  className="h-7 rounded-md pr-7 pl-7 text-ui md:text-ui"
+                  // No focus ring: the caret and the live results already say
+                  // where typing goes (high contrast still draws its outline).
+                  className="h-7 rounded-md pr-7 pl-7 text-ui md:text-ui focus-visible:border-transparent focus-visible:ring-0"
                 />
                 {query ? (
                   <button
@@ -458,8 +466,9 @@ export function SettingsDialog() {
 
             {/* The same selection Epoch's sidebar uses (and @nexis/design's
               * SidebarNav): a filled pill glides to the hovered row, a solid
-              * one sits under the active row with a short brand bar on its
-              * leading edge, and the active icon switches to its fill weight.
+              * one sits under the active row, and the active icon switches to
+              * its fill weight. No brand bar: settings stays neutral, and the
+              * pill plus the filled icon already mark the active page.
               * The rail is one element that moves, not a background per row,
               * so a search that filters rows out never leaves a gap. */}
             <div
@@ -478,12 +487,6 @@ export function SettingsDialog() {
                 rect={rail.activeRect}
                 radius={10}
                 className="inset-x-2 bg-accent"
-              />
-              <RailIndicator
-                rail={rail}
-                rect={rail.activeRect}
-                radius={2}
-                className="left-2 w-[3px] bg-brand"
               />
               {settingHits.length > 0 ? (
                 <div className="relative z-10 mb-3 flex flex-col gap-0.5">
@@ -523,7 +526,7 @@ export function SettingsDialog() {
                             {parts ? (
                               <>
                                 {parts[0]}
-                                <mark className="rounded-sm bg-brand/20 text-inherit">
+                                <mark className="rounded-sm bg-foreground/15 text-inherit">
                                   {parts[1]}
                                 </mark>
                                 {parts[2]}

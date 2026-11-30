@@ -10,11 +10,6 @@ import { acid } from "./acid";
 import { aurelian } from "./aurelian";
 import { cinder } from "./cinder";
 import { cyanotype } from "./cyanotype";
-import { catppuccin } from "./community/catppuccin";
-import { gruvbox } from "./community/gruvbox";
-import { nord } from "./community/nord";
-import { rosePine } from "./community/rose-pine";
-import { tokyoNight } from "./community/tokyo-night";
 import { glacier } from "./glacier";
 import { halcyon } from "./halcyon";
 import { hotwire } from "./hotwire";
@@ -63,23 +58,12 @@ const NEXIS: Theme[] = [
   synthwave,
 ];
 
-/**
- * Community palettes, kept as their authors defined them and credited to
- * them. They deliberately do NOT follow the Nexis ramp — recolouring them to
- * fit would defeat the point of shipping them.
- */
-const COMMUNITY: Theme[] = [tokyoNight, catppuccin, nord, gruvbox, rosePine];
-
-const BUILTIN: Theme[] = [...NEXIS, ...COMMUNITY];
+const BUILTIN: Theme[] = NEXIS;
 
 const BY_ID = new Map<string, Theme>(BUILTIN.map((t) => [t.id, t]));
 
 export function listNexisThemes(): Theme[] {
   return NEXIS;
-}
-
-export function listCommunityThemes(): Theme[] {
-  return COMMUNITY;
 }
 
 export function listBuiltinThemes(): Theme[] {
@@ -91,15 +75,22 @@ export function getBuiltinTheme(id: string): Theme | undefined {
 }
 
 /**
- * Themes retired when the inherited set was replaced by the Nexis set, mapped
- * to their closest survivor by hue. Without this a user sitting on one of the
- * removed ids silently snaps back to `nexis-default` and loses their choice.
+ * Themes that no longer ship, mapped to their closest survivor by hue. Without
+ * this a user sitting on one of the removed ids silently snaps back to
+ * `nexis-default` and loses their choice. The first four went when the
+ * inherited set was replaced by the Nexis set; the community themes went in
+ * 2026-11, so every builtin now sits on the one Nexis ramp.
  */
-const RETIRED: Record<string, string> = {
+export const RETIRED: Record<string, string> = {
   claude: "vermillion",
   caffeine: "aurelian",
   tide: "meridian",
   sage: "thicket",
+  "tokyo-night": "ultramarine",
+  catppuccin: "ultraviolet",
+  nord: "glacier",
+  gruvbox: "aurelian",
+  "rose-pine": "ultraviolet",
 };
 
 export function migrateThemeId(id: string): string {

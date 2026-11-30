@@ -37,9 +37,20 @@ beforeEach(() => {
   usePreferencesStore.setState({ welcomeBackgroundId: "ward", welcomeBackgroundCycle: true, rainbowAccent: false });
 });
 
-it("shows the cycled background and follows a subsequent picker selection", async () => {
+it("advances the background cycle once per viewing", async () => {
+  // The welcome screen draws no background of its own any more (App's
+  // MainBackground does); it only moves the cycle on.
   render(<WelcomeScreen onNewTerminal={() => {}} />);
-  await waitFor(() => expect(screen.getByTestId("darkveil")).toBeTruthy());
-  act(() => usePreferencesStore.setState({ welcomeBackgroundId: "ward" }));
-  await waitFor(() => expect(screen.getByTestId("ward")).toBeTruthy());
+  await waitFor(() => expect(usePreferencesStore.getState().welcomeBackgroundId).toBe("darkveil"));
+  expect(screen.queryByTestId("ward")).toBeNull();
+  expect(screen.queryByTestId("darkveil")).toBeNull();
+});
+
+it("leaves your own image in place", async () => {
+  usePreferencesStore.setState({ welcomeBackgroundId: "image" });
+  render(<WelcomeScreen onNewTerminal={() => {}} />);
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 20));
+  });
+  expect(usePreferencesStore.getState().welcomeBackgroundId).toBe("image");
 });

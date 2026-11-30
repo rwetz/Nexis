@@ -11,6 +11,7 @@
 // The light is fixed in *screen* space, up and to the left, so the shading and
 // the contact shadows stay put as the scene turns underneath them.
 
+import { glassSeeThrough } from "@/styles/terminalTheme";
 import type { Block, Scene } from "./layout";
 import {
   css,
@@ -398,8 +399,12 @@ export function renderScene(
   const paper = backdrop(ctx, vp, p);
 
   ctx.clearRect(0, 0, vp.w, vp.h);
-  ctx.fillStyle = paper.sky;
-  ctx.fillRect(0, 0, vp.w, vp.h);
+  // Under glass the map floats on the window's glass instead of its own sky,
+  // the way the terminal clears its canvas (same check).
+  if (!glassSeeThrough()) {
+    ctx.fillStyle = paper.sky;
+    ctx.fillRect(0, 0, vp.w, vp.h);
+  }
   drawGround(ctx, scene, cam, vp, p);
 
   const labels: Label[] = [];

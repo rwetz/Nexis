@@ -4,18 +4,15 @@
 // ║  2026                                ║
 // ╚══════════════════════════════════════╝
 
-import {
-  readBgFastPath,
-  usePreferencesStore,
-} from "@/modules/settings/preferences";
+import { usePreferencesStore } from "@/modules/settings/preferences";
 import { BG_OPACITY_RENDER_FACTOR } from "@/modules/settings/store";
 import type { AnimatedBgId } from "@/modules/settings/store";
 import { useTheme } from "@/modules/theme";
 import { getBuiltinTheme } from "@/modules/theme/themes";
 import { DEFAULT_THEME_ID } from "@/modules/theme/types";
 import type { Theme } from "@/modules/theme/types";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { lazy, Suspense } from "react";
+import { themeEffectColors } from "./effectColors";
 
 // Lazy-load WebGL backgrounds so `ogl` stays off the critical path.
 const AuroraBackground = lazy(() =>
@@ -27,10 +24,10 @@ const ParticlesBackground = lazy(() =>
 const ThreadsBackground = lazy(() =>
   import("@/components/ui/backgrounds/Threads").then((m) => ({ default: m.ThreadsBackground })),
 );
+const ShaderOverlay = lazy(() =>
+  import("@/components/ui/backgrounds/ShaderOverlay").then((m) => ({ default: m.ShaderOverlay })),
+);
 
-const OVERLAY_Z = 2147483646;
-const RESIZE_IDLE_MS = 280;
-const FADE_IN_MS = 200;
 
 // ─── Theme color helpers ──────────────────────────────────────────────────────
 
@@ -59,20 +56,6 @@ function getPrimaryHex(
 }
 
 /** Add `amount` (0–1) to each RGB channel, clamping to [0, 255]. */
-function lightenHex(hex: string, amount: number): string {
-  const h = hex.replace(/^#/, "");
-  const n = parseInt(
-    h.length === 3 ? h.split("").map((c) => c + c).join("") : h,
-    16,
-  );
-  if (isNaN(n)) return hex;
-  const bump = Math.round(amount * 255);
-  const clamp = (v: number) => Math.min(255, Math.max(0, v + bump));
-  const r = clamp(n >> 16 & 255);
-  const g = clamp(n >> 8 & 255);
-  const b = clamp(n & 255);
-  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
-}
 
 function hexToRgbTuple(hex: string): [number, number, number] {
   const h = hex.replace(/^#/, "");
@@ -87,14 +70,10 @@ function hexToRgbTuple(hex: string): [number, number, number] {
 // ─── Components ──────────────────────────────────────────────────────────────
 
 export function SurfaceLayer() {
-  const [fastPath] = useState(readBgFastPath);
   const hydrated = usePreferencesStore((s) => s.hydrated);
   const overlayEffect = usePreferencesStore((s) => s.overlayEffect);
   const overlayEffectStrength = usePreferencesStore((s) => s.overlayEffectStrength);
-  const storeImageActive = usePreferencesStore(
-    (s) => s.backgroundKind === "image" && !!s.backgroundImageId,
-  );
-  const imageActive = hydrated ? storeImageActive : fastPath.active;
+  const overlayEffectColors = usePreferencesStore((s) => s.overlayEffectColors);
 
   const { themeId, resolvedMode, customThemes, highContrast } = useTheme();
 
@@ -103,188 +82,43 @@ export function SurfaceLayer() {
   // hiding with CSS) also means no WebGL context for an animated one.
   if (highContrast) return null;
 
-  // The background image and the overlay effect are independent settings and
-  // can both be on: each is its own fixed, click-through layer over the whole
-  // window. The effect only renders after hydration (it has no fast path).
+  // The overlay effect: a fixed, click-through layer over the whole window.
+  // (The background is not here: it sits *behind* the panes, drawn by App's
+  // MainBackground.) It only renders after hydration.
   const effect =
     hydrated && overlayEffect ? (
       <AnimatedBackground
         // Re-mount on effect OR theme change so colors refresh
         key={`${overlayEffect}-${themeId}-${resolvedMode}`}
         id={overlayEffect}
-        primaryHex={getPrimaryHex(themeId, resolvedMode, customThemes)}
+        colors={
+          overlayEffectColors ??
+          themeEffectColors(getPrimaryHex(themeId, resolvedMode, customThemes))
+        }
         opacity={overlayEffectStrength * BG_OPACITY_RENDER_FACTOR}
       />
     ) : null;
 
-  if (!imageActive && !effect) return null;
-  return (
-    <>
-      {imageActive ? <BackgroundImage fastImageId={fastPath.imageId} /> : null}
-      {effect}
-    </>
-  );
+  return effect;
 }
 
 type AnimBgProps = {
   id: AnimatedBgId;
-  primaryHex: string;
+  colors: [string, string, string];
   opacity: number;
 };
 
-function AnimatedBackground({ id, primaryHex, opacity }: AnimBgProps) {
-  // Derive three tonal variants from the primary for richer visuals
-  const mid = lightenHex(primaryHex, 0.28);
-  const bright = lightenHex(primaryHex, 0.48);
 
+function AnimatedBackground({ id, colors, opacity }: AnimBgProps) {
+  let effect: React.ReactNode = null;
   if (id === "aurora") {
-    return (
-      <Suspense fallback={null}>
-        <AuroraBackground
-          colorStops={[primaryHex, mid, primaryHex]}
-          opacity={opacity}
-        />
-      </Suspense>
-    );
+    effect = <AuroraBackground colorStops={[colors[0], colors[1], colors[0]]} opacity={opacity} />;
+  } else if (id === "particles") {
+    effect = <ParticlesBackground particleColors={colors} opacity={opacity} />;
+  } else if (id === "threads") {
+    effect = <ThreadsBackground color={hexToRgbTuple(colors[0])} opacity={opacity} />;
+  } else {
+    effect = <ShaderOverlay effect={id} colors={colors} opacity={opacity} />;
   }
-  if (id === "particles") {
-    return (
-      <Suspense fallback={null}>
-        <ParticlesBackground
-          particleColors={[primaryHex, mid, bright]}
-          opacity={opacity}
-        />
-      </Suspense>
-    );
-  }
-  if (id === "threads") {
-    return (
-      <Suspense fallback={null}>
-        <ThreadsBackground
-          color={hexToRgbTuple(primaryHex)}
-          opacity={opacity}
-        />
-      </Suspense>
-    );
-  }
-  return null;
-}
-
-function BackgroundImage({ fastImageId }: { fastImageId: string | null }) {
-  const storeImageId = usePreferencesStore((s) => s.backgroundImageId);
-  const hydrated = usePreferencesStore((s) => s.hydrated);
-  const imageId = hydrated ? storeImageId : fastImageId;
-  const opacity = usePreferencesStore((s) => s.backgroundOpacity);
-  const blur = usePreferencesStore((s) => s.backgroundBlur);
-  const [state, setState] = useState<{ url: string; animated: boolean } | null>(
-    null,
-  );
-  const [visible, setVisible] = useState(false);
-  const lastUrlRef = useRef<string | null>(null);
-  const resizing = useWindowResizing(RESIZE_IDLE_MS);
-  const docHidden = useDocumentHidden();
-
-  useEffect(() => {
-    if (!imageId) return;
-    let alive = true;
-    let rafId: number | null = null;
-    setVisible(false);
-    void (async () => {
-      const { getBgImage } = await import("./bgImageStore");
-      const blob = await getBgImage(imageId).catch(() => null);
-      if (!alive || !blob) return;
-      // react-doctor-disable-next-line react-doctor/no-create-object-url-without-revoke -- previous URL revoked on swap; last one revoked in the unmount cleanup
-      const url = URL.createObjectURL(blob);
-      if (lastUrlRef.current) URL.revokeObjectURL(lastUrlRef.current);
-      lastUrlRef.current = url;
-      const t = blob.type.toLowerCase();
-      const animated =
-        t === "image/gif" || t === "image/apng" || t === "image/webp";
-      setState({ url, animated });
-      rafId = requestAnimationFrame(() => {
-        rafId = null;
-        if (alive) setVisible(true);
-      });
-    })();
-    return () => {
-      alive = false;
-      if (rafId !== null) cancelAnimationFrame(rafId);
-    };
-  }, [imageId]);
-
-  useEffect(() => {
-    return () => {
-      if (lastUrlRef.current) {
-        URL.revokeObjectURL(lastUrlRef.current);
-        lastUrlRef.current = null;
-      }
-    };
-  }, []);
-
-  if (!state || typeof document === "undefined") return null;
-  const { url, animated } = state;
-
-  const suspendAnimated = animated && (resizing || docHidden);
-  const blurActive = !animated && blur > 0 && !resizing;
-  const renderedOpacity =
-    visible && !suspendAnimated ? opacity * BG_OPACITY_RENDER_FACTOR : 0;
-
-  return createPortal(
-    <div
-      aria-hidden
-      className="nexis-bg-surface"
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: OVERLAY_Z,
-        pointerEvents: "none",
-        backgroundImage: suspendAnimated ? "none" : `url(${url})`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        opacity: renderedOpacity,
-        filter: blurActive ? `blur(${blur}px)` : undefined,
-        transform: "translateZ(0)",
-        transition: `opacity ${FADE_IN_MS}ms ease-out`,
-      }}
-    />,
-    document.body,
-  );
-}
-
-function useWindowResizing(idleMs: number): boolean {
-  const [resizing, setResizing] = useState(false);
-  useEffect(() => {
-    let timer: number | null = null;
-    let active = false;
-    const onResize = () => {
-      if (!active) {
-        active = true;
-        setResizing(true);
-      }
-      if (timer !== null) window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        active = false;
-        setResizing(false);
-        timer = null;
-      }, idleMs);
-    };
-    window.addEventListener("resize", onResize, { passive: true });
-    return () => {
-      window.removeEventListener("resize", onResize);
-      if (timer !== null) window.clearTimeout(timer);
-    };
-  }, [idleMs]);
-  return resizing;
-}
-
-function useDocumentHidden(): boolean {
-  const [hidden, setHidden] = useState(
-    () => typeof document !== "undefined" && document.hidden,
-  );
-  useEffect(() => {
-    const onChange = () => setHidden(document.hidden);
-    document.addEventListener("visibilitychange", onChange);
-    return () => document.removeEventListener("visibilitychange", onChange);
-  }, []);
-  return hidden;
+  return <Suspense fallback={null}>{effect}</Suspense>;
 }

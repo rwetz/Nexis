@@ -134,8 +134,11 @@ function EntryRowImpl(props: EntryRowProps) {
             onMouseDown={(e) => drag.onRowMouseDown(e, path)}
             onClick={handleClick}
             onDoubleClick={() => !isDir && tree.beginRename(path)}
+            // Square on purpose: the row spans the panel edge to edge, and a
+            // rounded hover/selection there meets the panel's straight edge
+            // with a visible notch at each corner.
             className={cn(
-              "group flex h-6 w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm px-1.5 text-left text-body text-foreground/85 transition-colors hover:bg-accent/70",
+              "group flex h-6 w-full min-w-0 cursor-pointer items-center gap-2 px-1.5 text-left text-body text-foreground/85 transition-colors hover:bg-accent/70",
               isSelected && "bg-accent text-foreground",
               isDragSource && "opacity-50",
               isDropTarget && "bg-primary/10 ring-1 ring-inset ring-primary",

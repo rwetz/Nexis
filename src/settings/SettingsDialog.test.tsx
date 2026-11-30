@@ -159,11 +159,11 @@ describe("searching individual settings", () => {
 
   test("Enter opens the top setting's page and highlights the setting", async () => {
     const { user, search } = await renderOpen();
-    await user.type(search, "glass tint");
+    await user.type(search, "sidebar background");
     await user.keyboard("{Enter}");
     expect(activeSectionTitle()).toBe("Themes");
     await waitFor(() =>
-      expect(document.querySelector('[data-setting-id="glass-tint"]')).toHaveAttribute(
+      expect(document.querySelector('[data-setting-id="sidebar-background"]')).toHaveAttribute(
         "data-search-flash",
       ),
     );
