@@ -3,6 +3,7 @@
 //! spawn-and-parse pattern as the Axon backend. Real GGUF inference numbers.
 
 use crate::modules::benchmark::domain::*;
+use crate::modules::errors::{coded, ErrorCode};
 use crate::modules::proc::command as new_command;
 use serde_json::Value;
 use std::io::Read;
@@ -91,10 +92,17 @@ fn percentile(sorted: &[f64], p: f64) -> f64 {
 /// separate object per test: prompt-processing (`n_gen == 0`) and token
 /// generation (`n_prompt == 0`).
 fn parse_json(out: &str, peak_mem_bytes: f64) -> Result<BenchMetrics, String> {
-    let arr: Vec<Value> =
-        serde_json::from_str(out.trim()).map_err(|e| format!("parse llama-bench json: {e}"))?;
+    let arr: Vec<Value> = serde_json::from_str(out.trim()).map_err(|e| {
+        coded(
+            ErrorCode::BenchOther,
+            format!("parse llama-bench json: {e}"),
+        )
+    })?;
     if arr.is_empty() {
-        return Err("llama-bench returned no results".into());
+        return Err(coded(
+            ErrorCode::BenchOther,
+            "llama-bench returned no results",
+        ));
     }
 
     let u = |o: &Value, k: &str| o.get(k).and_then(|v| v.as_u64()).unwrap_or(0);
@@ -109,7 +117,10 @@ fn parse_json(out: &str, peak_mem_bytes: f64) -> Result<BenchMetrics, String> {
         .and_then(|v| v.as_f64())
         .unwrap_or(0.0);
     if tokens_per_sec <= 0.0 {
-        return Err("llama-bench output missing throughput (avg_ts)".into());
+        return Err(coded(
+            ErrorCode::BenchOther,
+            "llama-bench output missing throughput (avg_ts)",
+        ));
     }
 
     let mut samples_ms: Vec<f64> = primary
@@ -190,7 +201,9 @@ pub fn run(
         .stderr(Stdio::piped());
     configure(&mut cmd);
 
-    let mut child = cmd.spawn().map_err(|e| format!("spawn llama-bench: {e}"))?;
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| coded(ErrorCode::BenchOther, format!("spawn llama-bench: {e}")))?;
     let pid = child.id();
 
     // Track child RSS as a real memory figure.
@@ -230,7 +243,7 @@ pub fn run(
             stop.store(true, Ordering::Relaxed);
             kill_tree(pid);
             let _ = child.wait();
-            return Err("cancelled".into());
+            return Err(coded(ErrorCode::BenchCancelled, "cancelled"));
         }
         match child.try_wait() {
             Ok(Some(status)) => {
@@ -245,7 +258,10 @@ pub fn run(
                         let _ = se.read_to_string(&mut err);
                     }
                     let tail = err.lines().rev().take(3).collect::<Vec<_>>().join(" ");
-                    return Err(format!("llama-bench failed: {tail}"));
+                    return Err(coded(
+                        ErrorCode::BenchRunFailed,
+                        format!("llama-bench failed: {tail}"),
+                    ));
                 }
                 let peak_mem = *peak.lock().unwrap() as f64;
                 let metrics = parse_json(&out, peak_mem)?;
@@ -259,7 +275,10 @@ pub fn run(
             Ok(None) => std::thread::sleep(Duration::from_millis(120)),
             Err(e) => {
                 stop.store(true, Ordering::Relaxed);
-                return Err(format!("llama-bench wait: {e}"));
+                return Err(coded(
+                    ErrorCode::BenchOther,
+                    format!("llama-bench wait: {e}"),
+                ));
             }
         }
     }

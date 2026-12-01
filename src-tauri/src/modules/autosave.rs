@@ -16,6 +16,7 @@
 // `clippy -- -D warnings` turns a new one into a build failure.
 #![warn(clippy::unwrap_used, clippy::expect_used)]
 
+use crate::modules::errors::{coded, ErrorCode};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -35,9 +36,15 @@ struct AutosaveFile {
 }
 
 fn autosave_dir() -> Result<PathBuf, String> {
-    let home = dirs::home_dir().ok_or_else(|| "could not resolve home dir".to_string())?;
+    let home = dirs::home_dir()
+        .ok_or_else(|| coded(ErrorCode::DataOther, "could not resolve home dir"))?;
     let dir = home.join(".cache").join("nexis").join("editor-autosave");
-    fs::create_dir_all(&dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+    fs::create_dir_all(&dir).map_err(|e| {
+        coded(
+            ErrorCode::DataOther,
+            format!("create {}: {e}", dir.display()),
+        )
+    })?;
     Ok(dir)
 }
 
@@ -66,17 +73,26 @@ fn now_secs() -> u64 {
 
 fn write_in(dir: &Path, path: &str, content: &str) -> Result<(), String> {
     if content.len() > MAX_AUTOSAVE_BYTES {
-        return Err(format!("autosave too large: {} bytes", content.len()));
+        return Err(coded(
+            ErrorCode::DataOther,
+            format!("autosave too large: {} bytes", content.len()),
+        ));
     }
     let record = AutosaveFile {
         path: path.to_string(),
         content: content.to_string(),
         saved_at: now_secs(),
     };
-    let body = serde_json::to_string(&record).map_err(|e| e.to_string())?;
+    let body =
+        serde_json::to_string(&record).map_err(|e| coded(ErrorCode::DataOther, e.to_string()))?;
     let target = file_for(dir, path);
     let tmp = target.with_extension("json.tmp");
-    fs::write(&tmp, body).map_err(|e| format!("write {}: {e}", tmp.display()))?;
+    fs::write(&tmp, body).map_err(|e| {
+        coded(
+            ErrorCode::DataOther,
+            format!("write {}: {e}", tmp.display()),
+        )
+    })?;
     fs::rename(&tmp, &target).map_err(|e| {
         let _ = fs::remove_file(&tmp);
         format!("rename {}: {e}", target.display())
@@ -88,7 +104,7 @@ fn read_in(dir: &Path, path: &str) -> Result<Option<String>, String> {
     let body = match fs::read_to_string(&target) {
         Ok(b) => b,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(format!("read autosave: {e}")),
+        Err(e) => return Err(coded(ErrorCode::DataOther, format!("read autosave: {e}"))),
     };
     let Ok(record) = serde_json::from_str::<AutosaveFile>(&body) else {
         // Corrupt (e.g. crash predating the atomic write) — drop it.
@@ -106,7 +122,7 @@ fn delete_in(dir: &Path, path: &str) -> Result<(), String> {
     match fs::remove_file(file_for(dir, path)) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(format!("delete autosave: {e}")),
+        Err(e) => Err(coded(ErrorCode::DataOther, format!("delete autosave: {e}"))),
     }
 }
 
@@ -114,7 +130,8 @@ fn delete_in(dir: &Path, path: &str) -> Result<(), String> {
 /// once per app launch so abandoned recoveries don't accumulate forever.
 fn sweep_in(dir: &Path, max_age_secs: u64) -> Result<(), String> {
     let cutoff = now_secs().saturating_sub(max_age_secs);
-    let entries = fs::read_dir(dir).map_err(|e| format!("read {}: {e}", dir.display()))?;
+    let entries = fs::read_dir(dir)
+        .map_err(|e| coded(ErrorCode::DataOther, format!("read {}: {e}", dir.display())))?;
     for entry in entries.flatten() {
         let path = entry.path();
         let name = entry.file_name();

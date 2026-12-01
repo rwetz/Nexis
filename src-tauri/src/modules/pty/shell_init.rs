@@ -9,6 +9,7 @@
 // `clippy -- -D warnings` turns a new one into a build failure.
 #![warn(clippy::unwrap_used, clippy::expect_used)]
 
+use crate::modules::errors::{coded, ErrorCode};
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::fs;
@@ -28,9 +29,15 @@ const ZSHRC_SCRIPT: &str = include_str!("scripts/zshrc.zsh");
 const FISH_INIT_SCRIPT: &str = include_str!("scripts/init.fish");
 
 fn integration_root() -> Result<PathBuf, String> {
-    let home = dirs::home_dir().ok_or_else(|| "could not resolve home dir".to_string())?;
+    let home =
+        dirs::home_dir().ok_or_else(|| coded(ErrorCode::PtyOther, "could not resolve home dir"))?;
     let root = home.join(".cache").join("nexis").join("shell-integration");
-    fs::create_dir_all(&root).map_err(|e| format!("create {}: {e}", root.display()))?;
+    fs::create_dir_all(&root).map_err(|e| {
+        coded(
+            ErrorCode::PtyOther,
+            format!("create {}: {e}", root.display()),
+        )
+    })?;
     Ok(root)
 }
 
@@ -59,7 +66,8 @@ fn write_if_changed_with(
     let mut tmp: OsString = path.as_os_str().to_owned();
     tmp.push(TMP_SUFFIX);
     let tmp = PathBuf::from(tmp);
-    fs::write(&tmp, content).map_err(|e| format!("write {}: {e}", tmp.display()))?;
+    fs::write(&tmp, content)
+        .map_err(|e| coded(ErrorCode::PtyOther, format!("write {}: {e}", tmp.display())))?;
     match commit(&tmp, path) {
         Ok(()) => Ok(()),
         Err(e) => {
@@ -73,8 +81,12 @@ fn write_if_changed_with(
 /// correct for every path that is genuinely local (app cache, PS profile).
 fn write_if_changed(path: &Path, content: &str) -> Result<(), String> {
     write_if_changed_with(path, content, |tmp, dest| {
-        fs::rename(tmp, dest)
-            .map_err(|e| format!("rename {} -> {}: {e}", tmp.display(), dest.display()))
+        fs::rename(tmp, dest).map_err(|e| {
+            coded(
+                ErrorCode::PtyOther,
+                format!("rename {} -> {}: {e}", tmp.display(), dest.display()),
+            )
+        })
     })
 }
 
@@ -187,6 +199,7 @@ mod unix {
     use portable_pty::CommandBuilder;
 
     use super::{integration_root, write_if_changed};
+    use crate::modules::errors::{coded, ErrorCode};
 
     pub enum Shell {
         Zsh,
@@ -292,7 +305,12 @@ mod unix {
 
     fn prepare_zdotdir() -> Result<PathBuf, String> {
         let dir = integration_root()?.join("zsh");
-        fs::create_dir_all(&dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+        fs::create_dir_all(&dir).map_err(|e| {
+            coded(
+                ErrorCode::PtyOther,
+                format!("create {}: {e}", dir.display()),
+            )
+        })?;
         write_if_changed(&dir.join(".zshenv"), super::ZSHENV_SCRIPT)?;
         write_if_changed(&dir.join(".zprofile"), super::ZPROFILE_SCRIPT)?;
         write_if_changed(&dir.join(".zshrc"), super::ZSHRC_SCRIPT)?;
@@ -302,16 +320,27 @@ mod unix {
 
     fn prepare_bash_rcfile() -> Result<PathBuf, String> {
         let dir = integration_root()?.join("bash");
-        fs::create_dir_all(&dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+        fs::create_dir_all(&dir).map_err(|e| {
+            coded(
+                ErrorCode::PtyOther,
+                format!("create {}: {e}", dir.display()),
+            )
+        })?;
         let rc = dir.join("bashrc");
         write_if_changed(&rc, super::BASHRC_SCRIPT)?;
         Ok(rc)
     }
 
     fn prepare_fish_conf_d() -> Result<(), String> {
-        let home = dirs::home_dir().ok_or_else(|| "could not resolve home dir".to_string())?;
+        let home = dirs::home_dir()
+            .ok_or_else(|| coded(ErrorCode::PtyOther, "could not resolve home dir"))?;
         let dir = home.join(".config").join("fish").join("conf.d");
-        fs::create_dir_all(&dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+        fs::create_dir_all(&dir).map_err(|e| {
+            coded(
+                ErrorCode::PtyOther,
+                format!("create {}: {e}", dir.display()),
+            )
+        })?;
         write_if_changed(&dir.join("nexis.fish"), super::FISH_INIT_SCRIPT)?;
         Ok(())
     }
@@ -327,6 +356,7 @@ mod windows {
     use portable_pty::CommandBuilder;
 
     use super::{integration_root, write_if_changed};
+    use crate::modules::errors::{coded, ErrorCode};
 
     const PROFILE_PS1: &str = include_str!("scripts/profile.ps1");
 
@@ -668,10 +698,9 @@ mod windows {
             // and refuse anything that is not POSIX-absolute so a mislabelled
             // path can never hand `mv` a drive path.
             if !linux_path.starts_with('/') {
-                return Err(format!(
-                    "rename {} -> {}: {direct}",
-                    tmp.display(),
-                    dest.display()
+                return Err(coded(
+                    ErrorCode::PtyOther,
+                    format!("rename {} -> {}: {direct}", tmp.display(), dest.display()),
                 ));
             }
             let staged_linux = format!("{linux_path}{}", super::TMP_SUFFIX);
@@ -690,7 +719,12 @@ mod windows {
             home.trim_end_matches('/')
         );
         let unc_dir = crate::modules::workspace::wsl_path_to_unc(distro, &linux_dir);
-        fs::create_dir_all(&unc_dir).map_err(|e| format!("create {}: {e}", unc_dir.display()))?;
+        fs::create_dir_all(&unc_dir).map_err(|e| {
+            coded(
+                ErrorCode::PtyOther,
+                format!("create {}: {e}", unc_dir.display()),
+            )
+        })?;
         Ok((linux_dir, unc_dir))
     }
 
@@ -729,7 +763,12 @@ mod windows {
         let home = crate::modules::workspace::wsl_home_blocking(distro.to_string())?;
         let linux_dir = format!("{}/.config/fish/conf.d", home.trim_end_matches('/'));
         let unc_dir = crate::modules::workspace::wsl_path_to_unc(distro, &linux_dir);
-        fs::create_dir_all(&unc_dir).map_err(|e| format!("create {}: {e}", unc_dir.display()))?;
+        fs::create_dir_all(&unc_dir).map_err(|e| {
+            coded(
+                ErrorCode::PtyOther,
+                format!("create {}: {e}", unc_dir.display()),
+            )
+        })?;
         let linux_file = format!("{linux_dir}/nexis.fish");
         let unc_file = unc_dir.join("nexis.fish");
         let content = normalize_script(super::FISH_INIT_SCRIPT);
@@ -739,7 +778,12 @@ mod windows {
 
     fn prepare_ps_profile() -> Result<PathBuf, String> {
         let dir = integration_root()?.join("powershell");
-        fs::create_dir_all(&dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+        fs::create_dir_all(&dir).map_err(|e| {
+            coded(
+                ErrorCode::PtyOther,
+                format!("create {}: {e}", dir.display()),
+            )
+        })?;
         let file = dir.join("profile.ps1");
         write_if_changed(&file, PROFILE_PS1)?;
         Ok(file)

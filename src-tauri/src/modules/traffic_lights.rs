@@ -25,6 +25,7 @@
 //! and never while the window is fullscreen, where AppKit's layout is left
 //! alone. Off macOS this is a no-op.
 
+use crate::modules::errors::{coded, ErrorCode};
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -71,7 +72,10 @@ pub fn window_traffic_lights<R: Runtime>(
         || !(0.0..=200.0).contains(&x)
         || !(0.0..=200.0).contains(&y)
     {
-        return Err("traffic light position out of range".into());
+        return Err(coded(
+            ErrorCode::AppInternal,
+            "traffic light position out of range",
+        ));
     }
     state.set(window.label(), (x, y));
     apply(&window, (x, y));

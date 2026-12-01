@@ -15,6 +15,7 @@ import {
   relativeTime,
   statusLabel,
 } from "@/modules/atlas/repos/types";
+import { formatError } from "@/lib/errors";
 
 /** Right-hand pane. Shows whatever the pointer is over, falling back to the
  *  last click, so the city can be read without ever taking your hand off the
@@ -221,7 +222,7 @@ function Actions({ path, withTerminal }: { path: string; withTerminal?: boolean 
         variant="outline"
         onClick={() =>
           revealPath(path).catch((e) =>
-            toast.error("Could not reveal", { description: String(e) }),
+            toast.error("Could not reveal", { description: formatError(e) }),
           )
         }
       >

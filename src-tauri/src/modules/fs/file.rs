@@ -12,6 +12,7 @@ use serde::Serialize;
 use tauri::Emitter;
 use tempfile::NamedTempFile;
 
+use crate::modules::errors::{coded, io_at, ErrorCode};
 use crate::modules::workspace::{resolve_path, WorkspaceEnv};
 
 // ─── AI agent path-safety checks ─────────────────────────────────────────────
@@ -202,7 +203,7 @@ pub async fn fs_read_file(
         let p = resolve_path(&path, &workspace);
         let meta = std::fs::metadata(&p).map_err(|e| {
             log::debug!("fs_read_file stat({}) failed: {e}", p.display());
-            e.to_string()
+            io_at(&e, &p)
         })?;
 
         let size = meta.len();
@@ -215,7 +216,7 @@ pub async fn fs_read_file(
 
         let bytes = std::fs::read(&p).map_err(|e| {
             log::debug!("fs_read_file read({}) failed: {e}", p.display());
-            e.to_string()
+            io_at(&e, &p)
         })?;
 
         // Null-byte sniff on the first chunk. Not perfect (misses UTF-16 BOM
@@ -301,7 +302,7 @@ fn write_path(
     target: &Path,
     content: &[u8],
 ) -> Result<(), String> {
-    let staged = stage_temp(target, content).map_err(|e| e.to_string())?;
+    let staged = stage_temp(target, content).map_err(|e| io_at(&e, target))?;
     // On failure `PersistError` hands the staging file back still on disk, so
     // the fallback commits the bytes already written rather than staging twice.
     let failed = match staged.persist(target) {
@@ -309,15 +310,15 @@ fn write_path(
         Err(e) => e,
     };
     let WorkspaceEnv::Wsl { distro } = workspace else {
-        return Err(failed.error.to_string());
+        return Err(io_at(&failed.error, target));
     };
     let Some(staged_linux) = wsl_staging_path(path, failed.file.path()) else {
-        return Err(failed.error.to_string());
+        return Err(io_at(&failed.error, target));
     };
     // `keep` disarms delete-on-drop — `mv` is about to consume the file, and a
     // failed `mv` is cleaned up explicitly below. Dropping the handle first
     // avoids holding an open share handle across the rename.
-    let (file, staged_host) = failed.file.keep().map_err(|e| e.error.to_string())?;
+    let (file, staged_host) = failed.file.keep().map_err(|e| io_at(&e.error, target))?;
     drop(file);
     crate::modules::workspace::wsl_exec_capture(distro, "mv", &["--", staged_linux.as_str(), path])
         .map(|_| ())
@@ -335,7 +336,7 @@ fn write_path(
     target: &Path,
     content: &[u8],
 ) -> Result<(), String> {
-    write_atomic(target, content).map_err(|e| e.to_string())
+    write_atomic(target, content).map_err(|e| io_at(&e, target))
 }
 
 #[tauri::command]
@@ -392,9 +393,12 @@ pub async fn fs_write_file_bytes(
     app: tauri::AppHandle,
 ) -> Result<(), String> {
     if bytes.len() > MAX_WRITE_BYTES {
-        return Err(format!(
-            "file too large to write: {} bytes (cap {MAX_WRITE_BYTES})",
-            bytes.len()
+        return Err(coded(
+            ErrorCode::FsTooLarge,
+            format!(
+                "file too large to write: {} bytes (cap {MAX_WRITE_BYTES})",
+                bytes.len()
+            ),
         ));
     }
     crate::modules::heavy(move || {
@@ -422,11 +426,14 @@ pub async fn fs_write_file_bytes(
 /// Reads `p` whole, refusing anything over `cap` before a byte is read, so a
 /// stray multi-gigabyte file cannot be pulled into memory by a document tab.
 fn read_bytes_capped(p: &Path, cap: u64) -> Result<Vec<u8>, String> {
-    let size = std::fs::metadata(p).map_err(|e| e.to_string())?.len();
+    let size = std::fs::metadata(p).map_err(|e| io_at(&e, p))?.len();
     if size > cap {
-        return Err(format!("file too large to open: {size} bytes (cap {cap})"));
+        return Err(coded(
+            ErrorCode::FsTooLarge,
+            format!("file too large to open: {size} bytes (cap {cap})"),
+        ));
     }
-    std::fs::read(p).map_err(|e| e.to_string())
+    std::fs::read(p).map_err(|e| io_at(&e, p))
 }
 
 /// Binary counterpart of `fs_read_file`, for formats that are not text (a
@@ -459,7 +466,7 @@ pub async fn fs_canonicalize(
     crate::modules::heavy(move || {
         let workspace = WorkspaceEnv::from_option(workspace);
         let p = resolve_path(&path, &workspace);
-        let canon = std::fs::canonicalize(&p).map_err(|e| e.to_string())?;
+        let canon = std::fs::canonicalize(&p).map_err(|e| io_at(&e, &p))?;
         // Strip the Windows `\\?\` extended-length prefix so the frontend's
         // path comparator sees the same form regardless of OS.
         let s = canon.to_string_lossy().to_string();
@@ -474,7 +481,7 @@ pub async fn fs_stat(path: String, workspace: Option<WorkspaceEnv>) -> Result<Fi
     crate::modules::heavy(move || {
         let workspace = WorkspaceEnv::from_option(workspace);
         let p = resolve_path(&path, &workspace);
-        let meta = std::fs::metadata(&p).map_err(|e| e.to_string())?;
+        let meta = std::fs::metadata(&p).map_err(|e| io_at(&e, &p))?;
         // `metadata()` follows symlinks, so its file_type() can never report one;
         // only `symlink_metadata()` sees the link itself. Dir stays first so a
         // symlink-to-dir keeps reporting "dir" (callers use kind == "dir" checks).
@@ -557,7 +564,7 @@ pub async fn fs_read_file_ai(
             Ok(c) => c,
             // Not found or permission error — surface as an OS error so the model
             // can see a real ENOENT rather than a misleading "Refused".
-            Err(e) => return Err(e.to_string()),
+            Err(e) => return Err(io_at(&e, &p)),
         };
 
         // Phase 3: re-check the canonical path to defeat symlink traversal.
@@ -572,7 +579,7 @@ pub async fn fs_read_file_ai(
         };
 
         // Phase 4: read the file (same logic as fs_read_file).
-        let meta = std::fs::metadata(&canon).map_err(|e| e.to_string())?;
+        let meta = std::fs::metadata(&canon).map_err(|e| io_at(&e, &canon))?;
         let size = meta.len();
         if size > MAX_READ_BYTES {
             return Ok(ReadAiResult::TooLarge {
@@ -582,7 +589,7 @@ pub async fn fs_read_file_ai(
             });
         }
 
-        let bytes = std::fs::read(&canon).map_err(|e| e.to_string())?;
+        let bytes = std::fs::read(&canon).map_err(|e| io_at(&e, &canon))?;
         let sniff_len = bytes.len().min(BINARY_SNIFF_BYTES);
         if bytes[..sniff_len].contains(&0) {
             return Ok(ReadAiResult::Binary { canonical, size });

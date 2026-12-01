@@ -24,6 +24,7 @@ import {
 } from "@/modules/lsp/applyEdit";
 import type { LspCodeAction, LspRange } from "@/modules/lsp/protocol";
 import { useEffect, useRef, useState } from "react";
+import { formatError } from "@/lib/errors";
 
 type Props = {
   /** Absolute path of the file the refactor was triggered from. */
@@ -140,7 +141,7 @@ export function CodeActionDialog({
       }
       throw new Error("Server returned no applicable edit");
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(formatError(e));
       setApplying(false);
     }
   };

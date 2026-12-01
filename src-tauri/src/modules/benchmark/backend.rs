@@ -6,6 +6,7 @@
 use crate::modules::benchmark::domain::*;
 use crate::modules::benchmark::ml_engine;
 use crate::modules::benchmark::simulate::run_simulated;
+use crate::modules::errors::{coded, ErrorCode};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
@@ -107,7 +108,10 @@ impl Engine for NexisMl {
         emit: &dyn Fn(BenchProgress),
         cancel: &AtomicBool,
     ) -> Result<BenchMetrics, String> {
-        let bin = self.binary.as_ref().ok_or("Axon binary not found")?;
+        let bin = self
+            .binary
+            .as_ref()
+            .ok_or_else(|| coded(ErrorCode::BenchToolMissing, "Axon binary not found"))?;
         ml_engine::run(bin, job_id, model, config, emit, cancel)
     }
     fn simulated(&self) -> bool {
@@ -163,7 +167,10 @@ impl Engine for OnnxRuntime {
         #[cfg(any(target_os = "linux", all(target_os = "macos", target_arch = "x86_64")))]
         {
             let _ = (job_id, model, config, emit, cancel);
-            Err("ONNX Runtime is unavailable on this release target".into())
+            Err(coded(
+                ErrorCode::BenchToolMissing,
+                "ONNX Runtime is unavailable on this release target",
+            ))
         }
     }
     fn simulated(&self) -> bool {
@@ -223,10 +230,12 @@ impl Engine for LlamaCpp {
         emit: &dyn Fn(BenchProgress),
         cancel: &AtomicBool,
     ) -> Result<BenchMetrics, String> {
-        let bin = self
-            .binary
-            .as_ref()
-            .ok_or("llama-bench not found: locate it in the Backends panel")?;
+        let bin = self.binary.as_ref().ok_or_else(|| {
+            coded(
+                ErrorCode::BenchToolMissing,
+                "llama-bench not found: locate it in the Backends panel",
+            )
+        })?;
         crate::modules::benchmark::llama::run(bin, job_id, model, config, emit, cancel)
     }
     fn simulated(&self) -> bool {

@@ -6,6 +6,7 @@
 
 import { revealPathInHost } from "@/platform/opener";
 import { toast } from "sonner";
+import { formatError } from "@/lib/errors";
 
 export async function copyToClipboard(text: string): Promise<void> {
   try {
@@ -25,6 +26,6 @@ export async function revealInFinder(path: string): Promise<void> {
   try {
     await revealPathInHost(path);
   } catch (e) {
-    toast.error("Could not reveal in file manager", { description: String(e) });
+    toast.error("Could not reveal in file manager", { description: formatError(e) });
   }
 }

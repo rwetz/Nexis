@@ -16,6 +16,7 @@ import {
   workspaceEditHasChanges,
 } from "@/modules/lsp/applyEdit";
 import { useEffect, useRef, useState } from "react";
+import { formatError } from "@/lib/errors";
 
 type Props = {
   symbol: string;
@@ -77,7 +78,7 @@ export function RenameDialog({
         setLoading(false);
       })
       .catch((e) => {
-        setError(String(e));
+        setError(formatError(e));
         setLoading(false);
       });
   }, [symbol, workspaceRoot]);
@@ -150,7 +151,7 @@ export function RenameDialog({
       notifyFilesRewritten(rewritten);
       finishApplied();
     } catch (e) {
-      setError(String(e));
+      setError(formatError(e));
       setApplying(false);
     }
   };

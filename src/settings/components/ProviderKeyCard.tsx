@@ -14,6 +14,7 @@ import type { ProviderInfo } from "@/modules/ai/config";
 import { openHostUrl } from "@/platform/opener";
 import { useEffect, useState } from "react";
 import { ProviderIcon } from "./ProviderIcon";
+import { formatError } from "@/lib/errors";
 
 type Props = {
   provider: ProviderInfo;
@@ -62,7 +63,7 @@ export function ProviderKeyCard({
       setValue("");
       setReveal(false);
     } catch (e) {
-      setError(`Failed to save: ${String(e)}`);
+      setError(`Failed to save: ${formatError(e)}`);
     } finally {
       setSaving(false);
     }

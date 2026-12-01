@@ -22,6 +22,7 @@
 // `clippy -- -D warnings` turns a new one into a build failure.
 #![warn(clippy::unwrap_used, clippy::expect_used)]
 
+use crate::modules::errors::{coded, ErrorCode};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{ChildStdin, Stdio};
@@ -162,7 +163,10 @@ fn env_command(
             cmd.arg("-d").arg(distro);
             if let Some(dir) = cwd {
                 if !dir.starts_with('/') {
-                    return Err(format!("WSL working directory is not absolute: {dir}"));
+                    return Err(coded(
+                        ErrorCode::MlOther,
+                        format!("WSL working directory is not absolute: {dir}"),
+                    ));
                 }
                 cmd.arg("--cd").arg(dir);
             }
@@ -173,7 +177,10 @@ fn env_command(
         // silently running the host binary instead would be the exact
         // wrong-machine bug this function exists to prevent.
         #[cfg(not(windows))]
-        WorkspaceEnv::Wsl { distro } => Err(format!("WSL workspace ({distro}) needs Windows")),
+        WorkspaceEnv::Wsl { distro } => Err(coded(
+            ErrorCode::WslUnavailable,
+            format!("WSL workspace ({distro}) needs Windows"),
+        )),
     }
 }
 
@@ -271,13 +278,22 @@ fn engine_version(exe: &std::path::Path) -> Result<String, String> {
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
-    let out = cmd.output().map_err(|e| e.to_string())?;
+    let out = cmd
+        .output()
+        .map_err(|e| coded(ErrorCode::MlOther, e.to_string()))?;
     if !out.status.success() {
-        return Err(format!("exit {:?}", out.status.code()));
+        return Err(coded(
+            ErrorCode::MlOther,
+            format!("exit {:?}", out.status.code()),
+        ));
     }
     let stdout = String::from_utf8_lossy(&out.stdout);
-    parse_version(&stdout)
-        .ok_or_else(|| format!("not the ML engine (--version said {:?})", stdout.trim()))
+    parse_version(&stdout).ok_or_else(|| {
+        coded(
+            ErrorCode::MlEngineMissing,
+            format!("not the ML engine (--version said {:?})", stdout.trim()),
+        )
+    })
 }
 
 /// Parse `<name> <version>` from `--version` output ("axon 0.9.0"). The name
@@ -364,7 +380,7 @@ fn managed_engine_dir(app: &AppHandle) -> Result<std::path::PathBuf, String> {
     Ok(app
         .path()
         .app_local_data_dir()
-        .map_err(|e| e.to_string())?
+        .map_err(|e| coded(ErrorCode::MlOther, e.to_string()))?
         .join("engine"))
 }
 
@@ -487,11 +503,14 @@ fn sha256_hex(bytes: &[u8]) -> String {
 fn verify_pinned_bytes(bytes: &[u8], asset: &EngineAsset) -> Result<(), String> {
     let actual = sha256_hex(bytes);
     if actual != asset.sha256 {
-        return Err(format!(
-            "engine integrity check failed: expected sha256 {} ({} v{}), got {}, \
+        return Err(coded(
+            ErrorCode::MlOther,
+            format!(
+                "engine integrity check failed: expected sha256 {} ({} v{}), got {}, \
              refusing to install. If you built this binary yourself, keep it on \
              PATH or in a venv instead; Nexis only manages pin-verified engines.",
-            asset.sha256, asset.name, ENGINE_VERSION, actual
+                asset.sha256, asset.name, ENGINE_VERSION, actual
+            ),
         ));
     }
     Ok(())
@@ -503,7 +522,8 @@ fn verify_pinned_bytes(bytes: &[u8], asset: &EngineAsset) -> Result<(), String> 
 fn install_verified_bytes(app: &AppHandle, bytes: &[u8]) -> Result<MlDetectResult, String> {
     let exe = managed_engine_exe(app)?;
     if let Some(parent) = exe.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("create engine dir: {e}"))?;
+        std::fs::create_dir_all(parent)
+            .map_err(|e| coded(ErrorCode::MlOther, format!("create engine dir: {e}")))?;
     }
     let tmp = exe.with_extension("download");
     // An interrupted install leaves this behind — the staging file is only
@@ -512,15 +532,17 @@ fn install_verified_bytes(app: &AppHandle, bytes: &[u8]) -> Result<MlDetectResul
     // Windows a leftover handle on it makes the next write fail. Removing it
     // first makes a retry after a failed download actually retry.
     let _ = std::fs::remove_file(&tmp);
-    std::fs::write(&tmp, bytes).map_err(|e| format!("write engine: {e}"))?;
+    std::fs::write(&tmp, bytes)
+        .map_err(|e| coded(ErrorCode::MlOther, format!("write engine: {e}")))?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         let mut perms = std::fs::metadata(&tmp)
-            .map_err(|e| e.to_string())?
+            .map_err(|e| crate::modules::errors::io_at(&e, tmp.as_ref()))?
             .permissions();
         perms.set_mode(0o755);
-        std::fs::set_permissions(&tmp, perms).map_err(|e| e.to_string())?;
+        std::fs::set_permissions(&tmp, perms)
+            .map_err(|e| crate::modules::errors::io_at(&e, tmp.as_ref()))?;
     }
     std::fs::rename(&tmp, &exe).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
@@ -539,13 +561,17 @@ fn install_verified_bytes(app: &AppHandle, bytes: &[u8]) -> Result<MlDetectResul
         }),
         Ok(version) => {
             let _ = std::fs::remove_file(&exe);
-            Err(format!(
-                "engine reported version {version}, expected {ENGINE_VERSION}: removed"
+            Err(coded(
+                ErrorCode::MlInvalidEngine,
+                format!("engine reported version {version}, expected {ENGINE_VERSION}: removed"),
             ))
         }
         Err(e) => {
             let _ = std::fs::remove_file(&exe);
-            Err(format!("downloaded file is not a valid engine: {e}"))
+            Err(coded(
+                ErrorCode::MlInvalidEngine,
+                format!("downloaded file is not a valid engine: {e}"),
+            ))
         }
     }
 }
@@ -557,18 +583,33 @@ fn install_verified_bytes(app: &AppHandle, bytes: &[u8]) -> Result<MlDetectResul
 /// path for machines without a Python toolchain.
 #[tauri::command]
 pub async fn ml_download(app: AppHandle) -> Result<MlDetectResult, String> {
-    let asset = engine_asset().ok_or("no prebuilt engine for this platform")?;
+    let asset = engine_asset().ok_or_else(|| {
+        coded(
+            ErrorCode::MlNoPrebuilt,
+            "no prebuilt engine for this platform",
+        )
+    })?;
     let url = engine_asset_url(asset);
 
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(300))
         .build()
-        .map_err(|e| e.to_string())?;
-    let resp = client.get(&url).send().await.map_err(|e| e.to_string())?;
+        .map_err(|e| coded(ErrorCode::MlOther, e.to_string()))?;
+    let resp = client
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| coded(ErrorCode::MlOther, e.to_string()))?;
     if !resp.status().is_success() {
-        return Err(format!("download failed: HTTP {}", resp.status().as_u16()));
+        return Err(coded(
+            ErrorCode::MlDownloadFailed,
+            format!("download failed: HTTP {}", resp.status().as_u16()),
+        ));
     }
-    let bytes = resp.bytes().await.map_err(|e| e.to_string())?;
+    let bytes = resp
+        .bytes()
+        .await
+        .map_err(|e| coded(ErrorCode::MlOther, e.to_string()))?;
 
     // Hashing 25-35 MB + the post-install --version probe block; keep them
     // off the main thread like every other heavy command.
@@ -585,9 +626,15 @@ pub async fn ml_download(app: AppHandle) -> Result<MlDetectResult, String> {
 /// accepted into the managed dir.
 #[tauri::command]
 pub async fn ml_install_local(app: AppHandle, path: String) -> Result<MlDetectResult, String> {
-    let asset = engine_asset().ok_or("no prebuilt engine for this platform")?;
+    let asset = engine_asset().ok_or_else(|| {
+        coded(
+            ErrorCode::MlNoPrebuilt,
+            "no prebuilt engine for this platform",
+        )
+    })?;
     crate::modules::heavy(move || {
-        let bytes = std::fs::read(&path).map_err(|e| format!("read {path}: {e}"))?;
+        let bytes = std::fs::read(&path)
+            .map_err(|e| coded(ErrorCode::MlOther, format!("read {path}: {e}")))?;
         verify_pinned_bytes(&bytes, asset)?;
         install_verified_bytes(&app, &bytes)
     })
@@ -640,7 +687,7 @@ pub fn ml_uninstall(app: AppHandle) -> Result<u64, String> {
             }
             return Ok(tmp_size + legacy_size);
         }
-        Err(e) => return Err(format!("remove engine: {e}")),
+        Err(e) => return Err(coded(ErrorCode::MlOther, format!("remove engine: {e}"))),
     }
     if let Some(parent) = exe.parent() {
         let _ = std::fs::remove_dir(parent); // only succeeds if empty — fine
@@ -657,16 +704,24 @@ pub async fn ml_env(exe: String, workspace: Option<WorkspaceEnv>) -> Result<Stri
     let workspace = WorkspaceEnv::from_option(workspace);
     crate::modules::heavy(move || {
         if !is_engine_exe(&exe) {
-            return Err(format!("not an engine binary: {exe}"));
+            return Err(coded(
+                ErrorCode::MlEngineMissing,
+                format!("not an engine binary: {exe}"),
+            ));
         }
         let mut cmd = env_command(&workspace, &exe, None)?;
         cmd.arg("env")
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
-        let out = cmd.output().map_err(|e| format!("{exe}: {e}"))?;
+        let out = cmd
+            .output()
+            .map_err(|e| coded(ErrorCode::MlOther, format!("{exe}: {e}")))?;
         if !out.status.success() {
-            return Err(format!("{exe} env: exit {:?}", out.status.code()));
+            return Err(coded(
+                ErrorCode::MlOther,
+                format!("{exe} env: exit {:?}", out.status.code()),
+            ));
         }
         Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
     })
@@ -721,11 +776,17 @@ pub fn ml_spawn(
 ) -> Result<u32, String> {
     let workspace = WorkspaceEnv::from_option(workspace);
     if !is_engine_exe(&exe) {
-        return Err(format!("not an engine binary: {exe}"));
+        return Err(coded(
+            ErrorCode::MlEngineMissing,
+            format!("not an engine binary: {exe}"),
+        ));
     }
     let sub = args.first().map(String::as_str).unwrap_or("");
     if !ALLOWED_SUBCOMMANDS.contains(&sub) {
-        return Err(format!("subcommand not allowed: {sub}"));
+        return Err(coded(
+            ErrorCode::MlOther,
+            format!("subcommand not allowed: {sub}"),
+        ));
     }
     // The project dir is the user's explicitly-chosen folder from the ML
     // panel (a known engine binary running an allowlisted subcommand), so
@@ -736,18 +797,26 @@ pub fn ml_spawn(
     // missing/inaccessible dir still errors clearly.
     let trimmed = project_dir.trim();
     if trimmed.is_empty() {
-        return Err("ml_spawn: empty project dir".into());
+        return Err(coded(
+            ErrorCode::MlProjectDir,
+            "ml_spawn: empty project dir",
+        ));
     }
     // Authorize the *host* view of the dir — under WSL that is the
     // `\\wsl.localhost\<distro>\…` share, which is what the fs commands
     // canonicalize against and the only form the registry can check.
     let resolved = registry
         .authorize(resolve_path(trimmed, &workspace))
-        .map_err(|e| format!("project dir not accessible: {e}"))?;
+        .map_err(|e| {
+            coded(
+                ErrorCode::MlProjectDir,
+                format!("project dir not accessible: {e}"),
+            )
+        })?;
     if !resolved.is_dir() {
-        return Err(format!(
-            "project dir is not a directory: {}",
-            resolved.display()
+        return Err(coded(
+            ErrorCode::MlProjectDir,
+            format!("project dir is not a directory: {}", resolved.display()),
         ));
     }
 
@@ -766,15 +835,17 @@ pub fn ml_spawn(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
-    let shared = Arc::new(SharedChild::spawn(&mut cmd).map_err(|e| e.to_string())?);
+    let shared = Arc::new(
+        SharedChild::spawn(&mut cmd).map_err(|e| coded(ErrorCode::MlOther, e.to_string()))?,
+    );
     let stdin = shared.take_stdin();
     let stdout = shared.take_stdout().ok_or_else(|| {
         let _ = shared.kill();
-        "ml_spawn: no stdout pipe".to_string()
+        coded(ErrorCode::MlOther, "ml_spawn: no stdout pipe")
     })?;
     let stderr = shared.take_stderr().ok_or_else(|| {
         let _ = shared.kill();
-        "ml_spawn: no stderr pipe".to_string()
+        coded(ErrorCode::MlOther, "ml_spawn: no stderr pipe")
     })?;
 
     let sid = state.next_sid.fetch_add(1, Ordering::Relaxed) + 1;
@@ -808,7 +879,7 @@ pub fn ml_spawn(
                     }
                 }
             })
-            .map_err(|e| format!("ml_spawn: reader thread: {e}"))?;
+            .map_err(|e| coded(ErrorCode::MlOther, format!("ml_spawn: reader thread: {e}")))?;
     }
     {
         let app = app.clone();
@@ -850,7 +921,7 @@ pub fn ml_spawn(
                     }
                 }
             })
-            .map_err(|e| format!("ml_spawn: flusher thread: {e}"))?;
+            .map_err(|e| coded(ErrorCode::MlOther, format!("ml_spawn: flusher thread: {e}")))?;
     }
     spawn_line_streamer(app.clone(), sid, stderr, "stderr")?;
     {
@@ -872,7 +943,7 @@ pub fn ml_spawn(
                 }
                 let _ = app_handle.emit("ml:exit", ExitPayload { sid, code });
             })
-            .map_err(|e| format!("ml_spawn: waiter thread: {e}"))?;
+            .map_err(|e| coded(ErrorCode::MlOther, format!("ml_spawn: waiter thread: {e}")))?;
     }
 
     Ok(sid)
@@ -885,14 +956,14 @@ pub fn ml_cancel(state: State<'_, MlState>, sid: u32) -> Result<(), String> {
     let session = lock_sessions(&state)
         .get(&sid)
         .cloned()
-        .ok_or("ml_cancel: no such session")?;
+        .ok_or_else(|| coded(ErrorCode::MlSessionGone, "ml_cancel: no such session"))?;
     let mut stdin = session.stdin.lock().unwrap_or_else(|e| e.into_inner());
     let Some(pipe) = stdin.as_mut() else {
-        return Err("ml_cancel: stdin closed".into());
+        return Err(coded(ErrorCode::MlSessionGone, "ml_cancel: stdin closed"));
     };
     pipe.write_all(b"{\"cmd\":\"cancel\"}\n")
         .and_then(|_| pipe.flush())
-        .map_err(|e| format!("ml_cancel: {e}"))
+        .map_err(|e| coded(ErrorCode::MlOther, format!("ml_cancel: {e}")))
 }
 
 /// Write one request line to a session's stdin. The inference playground
@@ -905,16 +976,16 @@ pub fn ml_stdin(state: State<'_, MlState>, sid: u32, line: String) -> Result<(),
     let session = lock_sessions(&state)
         .get(&sid)
         .cloned()
-        .ok_or("ml_stdin: no such session")?;
+        .ok_or_else(|| coded(ErrorCode::MlSessionGone, "ml_stdin: no such session"))?;
     let mut stdin = session.stdin.lock().unwrap_or_else(|e| e.into_inner());
     let Some(pipe) = stdin.as_mut() else {
-        return Err("ml_stdin: stdin closed".into());
+        return Err(coded(ErrorCode::MlSessionGone, "ml_stdin: stdin closed"));
     };
     let mut bytes = line.trim_end_matches(['\r', '\n']).as_bytes().to_vec();
     bytes.push(b'\n');
     pipe.write_all(&bytes)
         .and_then(|_| pipe.flush())
-        .map_err(|e| format!("ml_stdin: {e}"))
+        .map_err(|e| coded(ErrorCode::MlOther, format!("ml_stdin: {e}")))
 }
 
 /// Hard-kill the engine process (used if cancel doesn't take).
@@ -986,10 +1057,17 @@ pub fn ml_install(
 ) -> Result<u32, String> {
     let workspace = WorkspaceEnv::from_option(workspace);
     if !is_python_exe(&python) {
-        return Err(format!("not a python binary: {python}"));
+        return Err(coded(
+            ErrorCode::MlNotPython,
+            format!("not a python binary: {python}"),
+        ));
     }
-    let args =
-        install_flavor_args(&flavor).ok_or_else(|| format!("unknown install flavor: {flavor}"))?;
+    let args = install_flavor_args(&flavor).ok_or_else(|| {
+        coded(
+            ErrorCode::MlOther,
+            format!("unknown install flavor: {flavor}"),
+        )
+    })?;
     // Installs follow the workspace for the same reason detection does: a pip
     // install run on the host puts the engine somewhere the distro can't see.
     let mut cmd = env_command(&workspace, &python, None)?;
@@ -998,14 +1076,16 @@ pub fn ml_install(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
-    let shared = Arc::new(SharedChild::spawn(&mut cmd).map_err(|e| e.to_string())?);
+    let shared = Arc::new(
+        SharedChild::spawn(&mut cmd).map_err(|e| coded(ErrorCode::MlOther, e.to_string()))?,
+    );
     let stdout = shared.take_stdout().ok_or_else(|| {
         let _ = shared.kill();
-        "ml_install: no stdout pipe".to_string()
+        coded(ErrorCode::MlOther, "ml_install: no stdout pipe")
     })?;
     let stderr = shared.take_stderr().ok_or_else(|| {
         let _ = shared.kill();
-        "ml_install: no stderr pipe".to_string()
+        coded(ErrorCode::MlOther, "ml_install: no stderr pipe")
     })?;
 
     let sid = state.next_sid.fetch_add(1, Ordering::Relaxed) + 1;
@@ -1032,7 +1112,12 @@ pub fn ml_install(
                 }
                 let _ = app_handle.emit("ml:exit", ExitPayload { sid, code });
             })
-            .map_err(|e| format!("ml_install: waiter thread: {e}"))?;
+            .map_err(|e| {
+                coded(
+                    ErrorCode::MlOther,
+                    format!("ml_install: waiter thread: {e}"),
+                )
+            })?;
     }
 
     Ok(sid)
@@ -1072,7 +1157,12 @@ fn spawn_line_streamer<R: std::io::Read + Send + 'static>(
                 }
             }
         })
-        .map_err(|e| format!("ml line streamer ({label}): {e}"))?;
+        .map_err(|e| {
+            coded(
+                ErrorCode::MlOther,
+                format!("ml line streamer ({label}): {e}"),
+            )
+        })?;
     Ok(())
 }
 

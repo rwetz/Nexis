@@ -9,6 +9,7 @@
 // `clippy -- -D warnings` turns a new one into a build failure.
 #![warn(clippy::unwrap_used, clippy::expect_used)]
 
+use crate::modules::errors::{coded, ErrorCode};
 use std::collections::HashMap;
 use std::io::{BufReader, Read, Write};
 use std::process::{Child, Stdio};
@@ -64,9 +65,12 @@ impl DapSession {
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
 
-        let mut child = cmd
-            .spawn()
-            .map_err(|e| format!("dap: failed to start '{adapter_cmd}': {e}"))?;
+        let mut child = cmd.spawn().map_err(|e| {
+            coded(
+                ErrorCode::DapStartFailed,
+                format!("dap: failed to start '{adapter_cmd}': {e}"),
+            )
+        })?;
 
         // Tree-kill guard, set up before anything can fail out of this
         // function. See the `_job` field for why `kill()` alone is not enough
@@ -80,8 +84,14 @@ impl DapSession {
             }
         };
 
-        let stdin = child.stdin.take().ok_or("dap: no stdin")?;
-        let stdout = child.stdout.take().ok_or("dap: no stdout")?;
+        let stdin = child
+            .stdin
+            .take()
+            .ok_or_else(|| coded(ErrorCode::DapOther, "dap: no stdin"))?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| coded(ErrorCode::DapOther, "dap: no stdout"))?;
 
         let stdin = Arc::new(Mutex::new(Box::new(stdin) as Box<dyn Write + Send>));
         let pending: PendingMap = Arc::new(Mutex::new(HashMap::new()));
@@ -133,17 +143,20 @@ impl DapSession {
         }
 
         rx.recv_timeout(Duration::from_secs(30))
-            .map_err(|e| format!("dap timeout ({e})"))?
+            .map_err(|e| coded(ErrorCode::DapTimedOut, format!("dap timeout ({e})")))?
     }
 
     fn send_message(&self, msg: &Value) -> Result<(), String> {
-        let body = serde_json::to_string(msg).map_err(|e| e.to_string())?;
+        let body =
+            serde_json::to_string(msg).map_err(|e| coded(ErrorCode::DapOther, e.to_string()))?;
         let header = format!("Content-Length: {}\r\n\r\n", body.len());
         let mut buf = header.into_bytes();
         buf.extend_from_slice(body.as_bytes());
         let mut w = self.stdin.lock().unwrap_or_else(|e| e.into_inner());
-        w.write_all(&buf).map_err(|e| e.to_string())?;
-        w.flush().map_err(|e| e.to_string())
+        w.write_all(&buf)
+            .map_err(|e| coded(ErrorCode::DapOther, e.to_string()))?;
+        w.flush()
+            .map_err(|e| coded(ErrorCode::DapOther, e.to_string()))
     }
 
     /// Perform the DAP initialization handshake. Call after `start`.

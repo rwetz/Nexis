@@ -40,6 +40,7 @@ import {
 } from "@/modules/atlas/repos/host";
 import { useAtlasStore } from "@/modules/atlas/repos/store";
 import { formatCount } from "@/modules/atlas/repos/types";
+import { formatError } from "@/lib/errors";
 
 export type AtlasPanelProps = Partial<AtlasHost> & { standalone?: boolean };
 
@@ -216,7 +217,7 @@ function useOpenConfig(): () => void {
     void configPath()
       .then((path) => host.openFile(path))
       .catch((e) =>
-        toast.error("Could not open atlas.toml", { description: String(e) }),
+        toast.error("Could not open atlas.toml", { description: formatError(e) }),
       );
   }, [host]);
 }
