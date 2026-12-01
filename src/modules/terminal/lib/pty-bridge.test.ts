@@ -231,6 +231,35 @@ describe("pty-bridge — pitfall 23: inaccessible cwd falls back instead of bric
     expect(pty.id).toBe(7);
   });
 
+  it("hands the retry a FRESH channel pair (the failed call's channels are dead)", async () => {
+    // Rust drops a failed command's Channels, which ends them on the JS side
+    // and unregisters their callbacks. Reusing them for the retry spawned a
+    // shell whose output went nowhere: a permanently black terminal.
+    const opened: Array<{ onData: unknown; onExit: unknown }> = [];
+    invokeMock.mockImplementation(
+      async (cmd: string, args?: { cwd?: string | null; onData: unknown; onExit: unknown }) => {
+        if (cmd === "pty_open" && args) {
+          opened.push({ onData: args.onData, onExit: args.onExit });
+          if (args.cwd) throw new Error("cwd not accessible: C:/gone (os error 2)");
+          return 8;
+        }
+        return null;
+      },
+    );
+
+    const onData = vi.fn();
+    await openPty(80, 24, { onData }, "C:/gone");
+
+    expect(opened).toHaveLength(2);
+    expect(opened[1].onData).not.toBe(opened[0].onData);
+    expect(opened[1].onExit).not.toBe(opened[0].onExit);
+    // The live channel routes to the caller's handler.
+    (opened[1].onData as { onmessage: (b: ArrayBuffer) => void }).onmessage(
+      new Uint8Array([104, 105]).buffer,
+    );
+    expect(onData).toHaveBeenCalledWith(new Uint8Array([104, 105]));
+  });
+
   it("does NOT retry when the failure is unrelated to the cwd", async () => {
     let ptyOpenCalls = 0;
     invokeMock.mockImplementation(async (cmd: string) => {

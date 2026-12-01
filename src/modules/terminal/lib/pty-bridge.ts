@@ -63,12 +63,26 @@ export async function openPty(
     await ipc.call(authorizeCwd, { path: cwd }).catch(() => {});
   }
 
-  // Raw bytes — no base64/JSON round-trip; messages arrive as ArrayBuffer.
-  const onData = new Channel<ArrayBuffer>();
-  const onExit = new Channel<number>();
-
   let released = false;
   const noop = () => {};
+  // Raw bytes — no base64/JSON round-trip; messages arrive as ArrayBuffer.
+  //
+  // Each pty_open attempt needs its OWN channel pair. When a command fails,
+  // Rust drops the deserialized `Channel`s, which sends `{ end: true }` to the
+  // webview and unregisters their callbacks. Reusing that pair for the retry
+  // below hands the new shell two dead callback ids: it spawns fine, but every
+  // byte it writes is discarded and the terminal stays black.
+  let onData!: Channel<ArrayBuffer>;
+  let onExit!: Channel<number>;
+  const freshChannels = () => {
+    onData = new Channel<ArrayBuffer>();
+    onExit = new Channel<number>();
+    onData.onmessage = (buf) => handlers.onData(new Uint8Array(buf));
+    onExit.onmessage = (code) => {
+      handlers.onExit?.(code);
+      releaseHandlers();
+    };
+  };
   const releaseHandlers = () => {
     if (released) return;
     released = true;
@@ -76,21 +90,18 @@ export async function openPty(
     onExit.onmessage = noop;
   };
 
-  onData.onmessage = (buf) => handlers.onData(new Uint8Array(buf));
-  onExit.onmessage = (code) => {
-    handlers.onExit?.(code);
-    releaseHandlers();
+  const spawnArgs = (spawnCwd: string | null) => {
+    freshChannels();
+    return {
+      cols,
+      rows,
+      cwd: spawnCwd,
+      extraEnv: extraEnv && Object.keys(extraEnv).length > 0 ? extraEnv : null,
+      shell: shell && shell.trim() ? shell.trim() : null,
+      onData,
+      onExit,
+    };
   };
-
-  const spawnArgs = (spawnCwd: string | null) => ({
-    cols,
-    rows,
-    cwd: spawnCwd,
-    extraEnv: extraEnv && Object.keys(extraEnv).length > 0 ? extraEnv : null,
-    shell: shell && shell.trim() ? shell.trim() : null,
-    onData,
-    onExit,
-  });
 
   let id: number;
   try {

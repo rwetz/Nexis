@@ -4,6 +4,10 @@ All notable changes to Nexis. Format loosely follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Fixed
+
+- **A terminal whose saved folder no longer exists starts with a working shell instead of a black pane.** When a restored or inherited cwd had been moved or deleted (for example a repo moved into another folder), `pty_open` rejected it and `openPty` retried without a cwd. The retry did start a shell in the default folder, but it reused the first attempt's `onData`/`onExit` channels. Tauri drops a failed command's channels and unregisters their callbacks in the webview, so every byte the new shell wrote was thrown away. The pane stayed black with no cursor, no OSC 7 ever arrived, and so the tab title, the file tree (which showed "The system cannot find the path specified") and every new tab stayed on the dead folder. Each `pty_open` attempt now gets a fresh channel pair (`src/modules/terminal/lib/pty-bridge.ts`), and a test checks that the retry's channels are new and reach the handler.
+
 ## [1.33.0] - 2026-11-30
 
 ### Added
