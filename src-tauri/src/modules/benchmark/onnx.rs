@@ -4,6 +4,7 @@
 //! and times warm-up + measured forward passes. Every latency here is real.
 
 use crate::modules::benchmark::domain::*;
+use crate::modules::errors::{coded, ErrorCode};
 use ort::session::builder::GraphOptimizationLevel;
 use ort::session::{Session, SessionInputValue};
 use ort::value::{Tensor, TensorElementType, ValueType};
@@ -38,9 +39,9 @@ fn build_specs(session: &Session, config: &BenchConfig) -> Result<Vec<InSpec>, S
     let mut specs = Vec::new();
     for input in session.inputs() {
         let ValueType::Tensor { ty, shape, .. } = input.dtype() else {
-            return Err(format!(
-                "input '{}' is not a tensor (unsupported)",
-                input.name()
+            return Err(coded(
+                ErrorCode::BenchOther,
+                format!("input '{}' is not a tensor (unsupported)", input.name()),
             ));
         };
         let mut dyn_seen = 0;
@@ -57,9 +58,9 @@ fn build_specs(session: &Session, config: &BenchConfig) -> Result<Vec<InSpec>, S
             })
             .collect();
         if numel(&resolved) > 16_000_000 {
-            return Err(format!(
-                "input '{}' resolves too large to benchmark",
-                input.name()
+            return Err(coded(
+                ErrorCode::BenchOther,
+                format!("input '{}' resolves too large to benchmark", input.name()),
             ));
         }
         specs.push(InSpec {
@@ -69,7 +70,7 @@ fn build_specs(session: &Session, config: &BenchConfig) -> Result<Vec<InSpec>, S
         });
     }
     if specs.is_empty() {
-        return Err("model has no inputs".into());
+        return Err(coded(ErrorCode::BenchModelInvalid, "model has no inputs"));
     }
     Ok(specs)
 }
@@ -133,9 +134,9 @@ fn make_inputs(
                 )
             }
             other => {
-                return Err(format!(
-                    "input '{}' has unsupported dtype {other:?}",
-                    s.name
+                return Err(coded(
+                    ErrorCode::BenchOther,
+                    format!("input '{}' has unsupported dtype {other:?}", s.name),
                 ))
             }
         };
@@ -200,7 +201,7 @@ pub fn run(
     };
     let check = || {
         if cancel.load(Ordering::Relaxed) {
-            Err("cancelled".to_string())
+            Err(coded(ErrorCode::BenchCancelled, "cancelled"))
         } else {
             Ok(())
         }
@@ -221,11 +222,16 @@ pub fn run(
     let baseline_rss = read_rss(&mut sys);
 
     let mut session = Session::builder()
-        .map_err(|e| format!("ort init: {e}"))?
+        .map_err(|e| coded(ErrorCode::BenchOther, format!("ort init: {e}")))?
         .with_optimization_level(GraphOptimizationLevel::Level3)
-        .map_err(|e| format!("ort options: {e}"))?
+        .map_err(|e| coded(ErrorCode::BenchOther, format!("ort options: {e}")))?
         .commit_from_file(&model.path)
-        .map_err(|e| format!("load '{}': {e}", model.name))?;
+        .map_err(|e| {
+            coded(
+                ErrorCode::BenchModelInvalid,
+                format!("load '{}': {e}", model.name),
+            )
+        })?;
 
     let specs = build_specs(&session, config)?;
     let tok_per_pass = items_per_pass(&specs, config.task);
@@ -237,7 +243,7 @@ pub fn run(
         let inputs = make_inputs(&specs)?;
         session
             .run(inputs)
-            .map_err(|e| format!("warm-up inference: {e}"))?;
+            .map_err(|e| coded(ErrorCode::BenchRunFailed, format!("warm-up inference: {e}")))?;
     }
 
     // Measured.
@@ -247,7 +253,9 @@ pub fn run(
         check()?;
         let inputs = make_inputs(&specs)?;
         let t = Instant::now();
-        session.run(inputs).map_err(|e| format!("inference: {e}"))?;
+        session
+            .run(inputs)
+            .map_err(|e| coded(ErrorCode::BenchRunFailed, format!("inference: {e}")))?;
         let dt = t.elapsed().as_secs_f64() * 1000.0;
         samples_ms.push(dt);
         peak_rss = peak_rss.max(read_rss(&mut sys));

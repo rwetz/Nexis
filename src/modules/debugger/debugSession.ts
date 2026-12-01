@@ -15,6 +15,7 @@ import type {
   DapThread,
   DapVariable,
 } from "./dapProtocol";
+import { formatError } from "@/lib/errors";
 
 export type DebugStatus =
   | "idle"
@@ -342,7 +343,7 @@ export const useDebugStore = create<DebugSessionState & DebugSessionActions>(
         });
         return result.result ?? "";
       } catch (e) {
-        return String(e);
+        return formatError(e);
       }
     },
 

@@ -18,6 +18,7 @@
 // `clippy -- -D warnings` turns a new one into a build failure.
 #![warn(clippy::unwrap_used, clippy::expect_used)]
 
+use crate::modules::errors::{coded, ErrorCode};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -209,7 +210,8 @@ pub async fn diagnostics_export(
 ) -> Result<String, String> {
     let log_dir = app.path().app_log_dir().ok();
     crate::modules::heavy(move || {
-        let home = dirs::home_dir().ok_or_else(|| "could not resolve home dir".to_string())?;
+        let home = dirs::home_dir()
+            .ok_or_else(|| coded(ErrorCode::DataOther, "could not resolve home dir"))?;
         let crash = super::crash::crash_dir();
         let recordings = home.join("nexis-recordings");
         let bundle = build_bundle(
@@ -224,7 +226,12 @@ pub async fn diagnostics_export(
             .unwrap_or(0);
         let target = home.join(format!("nexis-diagnostics-{stamp}.zip"));
         let tmp = target.with_extension("zip.tmp");
-        fs::write(&tmp, &bundle).map_err(|e| format!("write {}: {e}", tmp.display()))?;
+        fs::write(&tmp, &bundle).map_err(|e| {
+            coded(
+                ErrorCode::DataOther,
+                format!("write {}: {e}", tmp.display()),
+            )
+        })?;
         fs::rename(&tmp, &target).map_err(|e| {
             let _ = fs::remove_file(&tmp);
             format!("rename {}: {e}", target.display())

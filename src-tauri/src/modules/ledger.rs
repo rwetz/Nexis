@@ -36,6 +36,7 @@
 // module writes durable user data and runs on a Tauri worker thread.
 #![warn(clippy::unwrap_used, clippy::expect_used)]
 
+use crate::modules::errors::{coded, ErrorCode};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -52,7 +53,8 @@ const LOG_FILE: &str = "log.ndjson";
 const BLOBS_DIR: &str = "blobs";
 
 fn ledger_root() -> Result<PathBuf, String> {
-    let home = dirs::home_dir().ok_or_else(|| "could not resolve home dir".to_string())?;
+    let home = dirs::home_dir()
+        .ok_or_else(|| coded(ErrorCode::DataOther, "could not resolve home dir"))?;
     Ok(home.join(".cache").join("nexis").join("command-ledger"))
 }
 
@@ -66,20 +68,30 @@ fn validate_id(id: &str) -> Result<(), String> {
     if ok {
         Ok(())
     } else {
-        Err("invalid ledger id".to_string())
+        Err(coded(ErrorCode::DataOther, "invalid ledger id"))
     }
 }
 
 fn workspace_dir(workspace_id: &str) -> Result<PathBuf, String> {
     validate_id(workspace_id)?;
     let dir = ledger_root()?.join(workspace_id);
-    fs::create_dir_all(&dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+    fs::create_dir_all(&dir).map_err(|e| {
+        coded(
+            ErrorCode::DataOther,
+            format!("create {}: {e}", dir.display()),
+        )
+    })?;
     Ok(dir)
 }
 
 fn blobs_dir(workspace_id: &str) -> Result<PathBuf, String> {
     let dir = workspace_dir(workspace_id)?.join(BLOBS_DIR);
-    fs::create_dir_all(&dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+    fs::create_dir_all(&dir).map_err(|e| {
+        coded(
+            ErrorCode::DataOther,
+            format!("create {}: {e}", dir.display()),
+        )
+    })?;
     Ok(dir)
 }
 
@@ -96,13 +108,22 @@ fn blobs_dir(workspace_id: &str) -> Result<PathBuf, String> {
 fn append_in(dir: &Path, record: &str) -> Result<(), String> {
     let trimmed = record.trim();
     if trimmed.len() > MAX_RECORD_BYTES {
-        return Err(format!("ledger record too large: {} bytes", trimmed.len()));
+        return Err(coded(
+            ErrorCode::DataOther,
+            format!("ledger record too large: {} bytes", trimmed.len()),
+        ));
     }
     if !trimmed.starts_with('{') || !trimmed.ends_with('}') {
-        return Err("ledger record must be a JSON object".to_string());
+        return Err(coded(
+            ErrorCode::DataOther,
+            "ledger record must be a JSON object",
+        ));
     }
     if trimmed.contains('\n') || trimmed.contains('\r') {
-        return Err("ledger record must be a single line".to_string());
+        return Err(coded(
+            ErrorCode::DataOther,
+            "ledger record must be a single line",
+        ));
     }
 
     let path = dir.join(LOG_FILE);
@@ -110,10 +131,20 @@ fn append_in(dir: &Path, record: &str) -> Result<(), String> {
         .create(true)
         .append(true)
         .open(&path)
-        .map_err(|e| format!("open {}: {e}", path.display()))?;
+        .map_err(|e| {
+            coded(
+                ErrorCode::DataOther,
+                format!("open {}: {e}", path.display()),
+            )
+        })?;
     // One write call per record: `append` on a single line under the pipe-buffer
     // size is atomic enough that two windows cannot interleave a half-line.
-    writeln!(file, "{trimmed}").map_err(|e| format!("write {}: {e}", path.display()))
+    writeln!(file, "{trimmed}").map_err(|e| {
+        coded(
+            ErrorCode::DataOther,
+            format!("write {}: {e}", path.display()),
+        )
+    })
 }
 
 fn read_log(dir: &Path) -> Result<Vec<String>, String> {
@@ -127,7 +158,10 @@ fn read_log(dir: &Path) -> Result<Vec<String>, String> {
             .collect()),
         // No log yet is the ordinary empty case, not an error.
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
-        Err(e) => Err(format!("read {}: {e}", path.display())),
+        Err(e) => Err(coded(
+            ErrorCode::DataOther,
+            format!("read {}: {e}", path.display()),
+        )),
     }
 }
 
@@ -139,7 +173,12 @@ fn write_log(dir: &Path, lines: &[String]) -> Result<(), String> {
     if !body.is_empty() {
         body.push('\n');
     }
-    fs::write(&tmp, body).map_err(|e| format!("write {}: {e}", tmp.display()))?;
+    fs::write(&tmp, body).map_err(|e| {
+        coded(
+            ErrorCode::DataOther,
+            format!("write {}: {e}", tmp.display()),
+        )
+    })?;
     fs::rename(&tmp, &path).map_err(|e| {
         let _ = fs::remove_file(&tmp);
         format!("rename {}: {e}", path.display())
@@ -187,11 +226,19 @@ pub async fn ledger_write_output(
     crate::modules::heavy(move || {
         validate_id(&output_id)?;
         if content.len() > MAX_BLOB_BYTES {
-            return Err(format!("ledger output too large: {} bytes", content.len()));
+            return Err(coded(
+                ErrorCode::DataOther,
+                format!("ledger output too large: {} bytes", content.len()),
+            ));
         }
         let dir = blobs_dir(&workspace_id)?;
         let path = dir.join(&output_id);
-        fs::write(&path, content).map_err(|e| format!("write {}: {e}", path.display()))
+        fs::write(&path, content).map_err(|e| {
+            coded(
+                ErrorCode::DataOther,
+                format!("write {}: {e}", path.display()),
+            )
+        })
     })
     .await
 }
@@ -207,7 +254,10 @@ pub async fn ledger_read_output(
         match fs::read_to_string(&path) {
             Ok(s) => Ok(Some(s)),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(format!("read {}: {e}", path.display())),
+            Err(e) => Err(coded(
+                ErrorCode::DataOther,
+                format!("read {}: {e}", path.display()),
+            )),
         }
     })
     .await
@@ -524,7 +574,10 @@ pub async fn ledger_forget_workspace(workspace_id: String) -> Result<(), String>
         match fs::remove_dir_all(&dir) {
             Ok(()) => Ok(()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(format!("remove {}: {e}", dir.display())),
+            Err(e) => Err(coded(
+                ErrorCode::DataOther,
+                format!("remove {}: {e}", dir.display()),
+            )),
         }
     })
     .await

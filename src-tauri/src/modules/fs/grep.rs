@@ -9,6 +9,7 @@
 // `clippy -- -D warnings` turns a new one into a build failure.
 #![warn(clippy::unwrap_used, clippy::expect_used)]
 
+use crate::modules::errors::{coded, ErrorCode};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -47,10 +48,13 @@ fn build_globset(patterns: &[String]) -> Result<Option<GlobSet>, String> {
     }
     let mut b = GlobSetBuilder::new();
     for p in patterns {
-        let g = Glob::new(p).map_err(|e| format!("bad glob {p:?}: {e}"))?;
+        let g = Glob::new(p)
+            .map_err(|e| coded(ErrorCode::SearchBadPattern, format!("bad glob {p:?}: {e}")))?;
         b.add(g);
     }
-    let set = b.build().map_err(|e| format!("globset build: {e}"))?;
+    let set = b
+        .build()
+        .map_err(|e| coded(ErrorCode::SearchBadPattern, format!("globset build: {e}")))?;
     Ok(Some(set))
 }
 
@@ -65,12 +69,15 @@ pub async fn fs_grep(
 ) -> Result<GrepResponse, String> {
     crate::modules::heavy(move || {
         if pattern.is_empty() {
-            return Err("empty pattern".into());
+            return Err(coded(ErrorCode::SearchOther, "empty pattern"));
         }
         let workspace = WorkspaceEnv::from_option(workspace);
         let root_path = resolve_path(&root, &workspace);
         if !root_path.is_dir() {
-            return Err(format!("not a directory: {root}"));
+            return Err(coded(
+                ErrorCode::SearchOther,
+                format!("not a directory: {root}"),
+            ));
         }
         let cap = max_results
             .unwrap_or(DEFAULT_MAX_RESULTS)
@@ -80,7 +87,7 @@ pub async fn fs_grep(
             .case_insensitive(case_insensitive.unwrap_or(false))
             .line_terminator(Some(b'\n'))
             .build(&pattern)
-            .map_err(|e| format!("bad regex: {e}"))?;
+            .map_err(|e| coded(ErrorCode::SearchBadPattern, format!("bad regex: {e}")))?;
 
         let globs = build_globset(glob.as_deref().unwrap_or(&[]))?;
 
@@ -203,19 +210,25 @@ pub async fn fs_glob(
 ) -> Result<GlobResponse, String> {
     crate::modules::heavy(move || {
         if pattern.is_empty() {
-            return Err("empty pattern".into());
+            return Err(coded(ErrorCode::SearchOther, "empty pattern"));
         }
         let workspace = WorkspaceEnv::from_option(workspace);
         let root_path = resolve_path(&root, &workspace);
         if !root_path.is_dir() {
-            return Err(format!("not a directory: {root}"));
+            return Err(coded(
+                ErrorCode::SearchOther,
+                format!("not a directory: {root}"),
+            ));
         }
         let cap = max_results.unwrap_or(500).clamp(1, HARD_MAX_RESULTS);
 
-        let glob = Glob::new(&pattern).map_err(|e| format!("bad glob: {e}"))?;
+        let glob = Glob::new(&pattern)
+            .map_err(|e| coded(ErrorCode::SearchBadPattern, format!("bad glob: {e}")))?;
         let mut gb = GlobSetBuilder::new();
         gb.add(glob);
-        let set = gb.build().map_err(|e| format!("globset build: {e}"))?;
+        let set = gb
+            .build()
+            .map_err(|e| coded(ErrorCode::SearchBadPattern, format!("globset build: {e}")))?;
 
         let walker = WalkBuilder::new(&root_path)
             .hidden(true)

@@ -4,6 +4,7 @@
 // ║  2026                                ║
 // ╚══════════════════════════════════════╝
 
+use crate::modules::errors::{coded, ErrorCode};
 pub mod ai_audit;
 pub mod atlas;
 pub mod autosave;
@@ -52,5 +53,5 @@ where
 {
     tauri::async_runtime::spawn_blocking(f)
         .await
-        .map_err(|e| e.to_string())?
+        .map_err(|e| coded(ErrorCode::AppInternal, e.to_string()))?
 }

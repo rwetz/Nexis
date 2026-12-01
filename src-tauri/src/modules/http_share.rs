@@ -28,6 +28,7 @@
  * chosen address (all interfaces / localhost / one specific IP) instead of
  * unconditional 0.0.0.0.
  */
+use crate::modules::errors::{coded, ErrorCode};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpListener};
 use std::str::FromStr;
@@ -53,8 +54,11 @@ impl RunningServer {
     fn start(html: String, desired_port: u16, bind: IpAddr, token: String) -> Result<Self, String> {
         validate_token(&token)?;
         let listener = TcpListener::bind(SocketAddr::new(bind, desired_port))
-            .map_err(|e| format!("bind: {e}"))?;
-        let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+            .map_err(|e| coded(ErrorCode::SharePortUnavailable, format!("bind: {e}")))?;
+        let port = listener
+            .local_addr()
+            .map_err(|e| coded(ErrorCode::ShareOther, e.to_string()))?
+            .port();
 
         let content = Arc::new(Mutex::new(html));
         let shutdown = Arc::new(Mutex::new(false));
@@ -102,7 +106,7 @@ impl RunningServer {
                     }
                 }
             })
-            .map_err(|e| format!("spawn: {e}"))?;
+            .map_err(|e| coded(ErrorCode::ShareOther, format!("spawn: {e}")))?;
 
         Ok(Self {
             content,
@@ -155,10 +159,16 @@ const MAX_REQUEST_HEADER_BYTES: u64 = 64 * 1024;
 /// unauthenticated server with a guessable one-char token. Fail closed.
 fn validate_token(token: &str) -> Result<(), String> {
     if token.len() < 16 {
-        return Err("share token too short (min 16 chars)".into());
+        return Err(coded(
+            ErrorCode::ShareTokenInvalid,
+            "share token too short (min 16 chars)",
+        ));
     }
     if !token.bytes().all(|b| b.is_ascii_alphanumeric()) {
-        return Err("share token must be ASCII alphanumeric".into());
+        return Err(coded(
+            ErrorCode::ShareTokenInvalid,
+            "share token must be ASCII alphanumeric",
+        ));
     }
     Ok(())
 }
@@ -651,8 +661,11 @@ pub fn http_share_start(
     state: tauri::State<'_, HttpShareState>,
 ) -> Result<u16, String> {
     let bind_ip = match bind.as_deref() {
-        None | Some("") => IpAddr::from_str("0.0.0.0").map_err(|e| e.to_string())?,
-        Some(s) => IpAddr::from_str(s).map_err(|_| format!("invalid bind address: {s}"))?,
+        None | Some("") => {
+            IpAddr::from_str("0.0.0.0").map_err(|e| coded(ErrorCode::ShareOther, e.to_string()))?
+        }
+        Some(s) => IpAddr::from_str(s)
+            .map_err(|_| coded(ErrorCode::ShareOther, format!("invalid bind address: {s}")))?,
     };
     if let Ok(mut guard) = state.server.lock() {
         if let Some(srv) = guard.take() {
@@ -663,7 +676,7 @@ pub fn http_share_start(
         *guard = Some(srv);
         Ok(actual_port)
     } else {
-        Err("state mutex poisoned".into())
+        Err(coded(ErrorCode::ShareOther, "state mutex poisoned"))
     }
 }
 
@@ -693,9 +706,9 @@ pub fn http_share_update(
     state
         .server
         .lock()
-        .map_err(|_| "mutex poisoned".to_string())?
+        .map_err(|_| coded(ErrorCode::ShareOther, "mutex poisoned"))?
         .as_ref()
-        .ok_or_else(|| "server not running".to_string())?
+        .ok_or_else(|| coded(ErrorCode::ShareOther, "server not running"))?
         .update(html);
     Ok(())
 }
@@ -710,7 +723,7 @@ pub fn http_share_push_stream(
     let guard = state
         .server
         .lock()
-        .map_err(|_| "mutex poisoned".to_string())?;
+        .map_err(|_| coded(ErrorCode::ShareOther, "mutex poisoned"))?;
     if let Some(srv) = guard.as_ref() {
         srv.broadcast(data);
     }
@@ -723,7 +736,7 @@ pub fn http_share_stop(state: tauri::State<'_, HttpShareState>) -> Result<(), St
     let mut guard = state
         .server
         .lock()
-        .map_err(|_| "mutex poisoned".to_string())?;
+        .map_err(|_| coded(ErrorCode::ShareOther, "mutex poisoned"))?;
     if let Some(srv) = guard.take() {
         srv.stop();
     }

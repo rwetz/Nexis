@@ -17,6 +17,7 @@
 //! default is written with comments in it. Keeping it apart also means a
 //! config written by the standalone Atlas can be adopted verbatim.
 
+use crate::modules::errors::{coded, ErrorCode};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs;
@@ -151,15 +152,34 @@ pub fn load_or_init() -> Result<(Config, PathBuf), String> {
     let path = config_path();
     if !path.exists() {
         if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+            fs::create_dir_all(dir).map_err(|e| {
+                coded(
+                    ErrorCode::AtlasOther,
+                    format!("create {}: {e}", dir.display()),
+                )
+            })?;
         }
         if !adopt_legacy_config(&path) {
-            fs::write(&path, default_config_contents())
-                .map_err(|e| format!("write {}: {e}", path.display()))?;
+            fs::write(&path, default_config_contents()).map_err(|e| {
+                coded(
+                    ErrorCode::AtlasOther,
+                    format!("write {}: {e}", path.display()),
+                )
+            })?;
         }
     }
-    let raw = fs::read_to_string(&path).map_err(|e| format!("read {}: {e}", path.display()))?;
-    let cfg: Config = toml::from_str(&raw).map_err(|e| format!("parse {}: {e}", path.display()))?;
+    let raw = fs::read_to_string(&path).map_err(|e| {
+        coded(
+            ErrorCode::AtlasOther,
+            format!("read {}: {e}", path.display()),
+        )
+    })?;
+    let cfg: Config = toml::from_str(&raw).map_err(|e| {
+        coded(
+            ErrorCode::AtlasConfigInvalid,
+            format!("parse {}: {e}", path.display()),
+        )
+    })?;
     Ok((cfg, path))
 }
 

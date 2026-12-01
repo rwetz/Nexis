@@ -23,6 +23,7 @@ import {
 } from "./lib/diffCache";
 import { resolveLanguage, resolveLanguageSync } from "./lib/languageResolver";
 import { loadEditorTheme, getCachedEditorTheme } from "./lib/themes";
+import { formatError } from "@/lib/errors";
 
 type WorkingSource = {
   kind: "working";
@@ -226,10 +227,7 @@ export function GitDiffPane({ source, chipLabel, active }: Props) {
         if (cancelled) return;
         setState({
           kind: "error",
-          message:
-            err && typeof err === "object" && "message" in err
-              ? String((err as { message: unknown }).message)
-              : String(err),
+          message: formatError(err),
         });
       });
     return () => {

@@ -9,6 +9,7 @@
 // `clippy -- -D warnings` turns a new one into a build failure.
 #![warn(clippy::unwrap_used, clippy::expect_used)]
 
+use crate::modules::errors::{coded, ErrorCode};
 use tauri::{AppHandle, Manager};
 
 use crate::modules::git::operations;
@@ -29,7 +30,7 @@ where
         f(&registry)
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| coded(ErrorCode::GitCommandFailed, e.to_string()))?
 }
 
 #[tauri::command]

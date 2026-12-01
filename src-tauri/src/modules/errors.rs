@@ -126,6 +126,101 @@ error_codes! {
     WslCommandFailed => "NX-WSL003",
     /// The distro name is not one Nexis will pass to wsl.exe.
     WslInvalidDistro => "NX-WSL004",
+
+    /// The terminal could not start one of its I/O threads, or another
+    /// terminal-internal failure.
+    PtyOther => "NX-PTY099",
+
+    /// The ML engine (Axon) is missing, or the path is not the engine.
+    MlEngineMissing => "NX-ML001",
+    /// No prebuilt engine exists for this OS/architecture.
+    MlNoPrebuilt => "NX-ML002",
+    /// Downloading the engine failed.
+    MlDownloadFailed => "NX-ML003",
+    /// The downloaded or chosen file is not a working engine.
+    MlInvalidEngine => "NX-ML004",
+    /// The ML project folder cannot be used.
+    MlProjectDir => "NX-ML005",
+    /// The chosen interpreter is not Python.
+    MlNotPython => "NX-ML006",
+    /// The training or install session already ended.
+    MlSessionGone => "NX-ML007",
+    /// Any other ML Lab failure.
+    MlOther => "NX-ML099",
+
+    /// A benchmark backend (Axon, llama-bench, ONNX Runtime) is not available.
+    BenchToolMissing => "NX-BENCH001",
+    /// The benchmark was cancelled.
+    BenchCancelled => "NX-BENCH002",
+    /// The model could not be loaded or has an unusable shape.
+    BenchModelInvalid => "NX-BENCH003",
+    /// The backend ran and failed.
+    BenchRunFailed => "NX-BENCH004",
+    /// Any other benchmark failure.
+    BenchOther => "NX-BENCH099",
+
+    /// The OS credential store (Windows Credential Manager, macOS Keychain,
+    /// Secret Service) refused or is unavailable.
+    SecKeychain => "NX-SEC001",
+    /// Any other failure storing or reading a secret.
+    SecOther => "NX-SEC099",
+
+    /// Nexis's own app data (history, snapshots, autosave, audit log,
+    /// diagnostics) could not be read or written.
+    DataOther => "NX-DATA099",
+
+    /// The share server's port could not be opened.
+    SharePortUnavailable => "NX-SHARE001",
+    /// The share token is malformed.
+    ShareTokenInvalid => "NX-SHARE002",
+    /// Any other file-sharing failure.
+    ShareOther => "NX-SHARE099",
+
+    /// The running Nexis refused a deep link or second-instance hand-off.
+    LinkRefused => "NX-LINK001",
+    /// Any other deep-link failure.
+    LinkOther => "NX-LINK099",
+
+    /// A language server could not be started.
+    LspStartFailed => "NX-LSP001",
+    /// A language server stopped answering.
+    LspTimedOut => "NX-LSP002",
+    /// Any other language-server failure.
+    LspOther => "NX-LSP099",
+
+    /// A debug adapter could not be started.
+    DapStartFailed => "NX-DAP001",
+    /// A debug adapter stopped answering.
+    DapTimedOut => "NX-DAP002",
+    /// Any other debugger failure.
+    DapOther => "NX-DAP099",
+
+    /// An agent shell command was empty.
+    ShellEmptyCommand => "NX-SHELL001",
+    /// An agent shell's working folder is not a folder.
+    ShellBadCwd => "NX-SHELL002",
+    /// Any other agent-shell failure.
+    ShellOther => "NX-SHELL099",
+
+    /// The GitHub CLI (gh) is not installed.
+    AtlasGhMissing => "NX-ATLAS001",
+    /// gh took too long.
+    AtlasGhTimedOut => "NX-ATLAS002",
+    /// atlas.toml could not be parsed.
+    AtlasConfigInvalid => "NX-ATLAS003",
+    /// Any other Atlas failure.
+    AtlasOther => "NX-ATLAS099",
+
+    /// A search pattern (regex or glob) is invalid.
+    SearchBadPattern => "NX-SEARCH001",
+    /// Any other search failure.
+    SearchOther => "NX-SEARCH099",
+
+    /// A terminal recording could not be saved.
+    RecOther => "NX-REC099",
+
+    /// An internal failure (a background task died, a lock was poisoned).
+    AppInternal => "NX-APP099",
 }
 
 impl ErrorCode {
@@ -149,8 +244,33 @@ impl Display for ErrorCode {
 }
 
 /// `[NX-XXX] message`, the wire form the frontend parses.
+///
+/// If `message` already carries a tag (an inner, more specific failure that an
+/// outer layer is adding context to), that tag wins: it moves to the front and
+/// `code` is dropped, so "[NX-ML099] spawn: [NX-FS001] Not found: …" can never
+/// happen and the user sees the code that says what actually went wrong.
 pub fn coded(code: ErrorCode, message: impl Display) -> String {
+    let message = message.to_string();
+    if let Some((existing, rest)) = take_tag(&message) {
+        return format!("[{existing}] {rest}");
+    }
     format!("[{code}] {message}")
+}
+
+/// Splits the first `[NX-…]` tag out of `s`, returning it and `s` without it.
+fn take_tag(s: &str) -> Option<(&str, String)> {
+    let start = s.find("[NX-")?;
+    let len = s[start..].find(']')?;
+    let tag = &s[start + 1..start + len];
+    let valid = tag.len() > 3
+        && tag[3..]
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit());
+    if !valid {
+        return None;
+    }
+    let after = s[start + len + 1..].trim_start();
+    Some((tag, format!("{}{after}", &s[..start])))
 }
 
 /// A filesystem failure on `path`, coded by kind, naming the path, and keeping
@@ -185,6 +305,16 @@ mod tests {
                 "{s}"
             );
         }
+    }
+
+    #[test]
+    fn an_inner_code_wins_over_the_outer_one() {
+        let inner = coded(ErrorCode::FsNotFound, "Not found: /x");
+        let outer = coded(ErrorCode::FsOther, format!("spawn engine: {inner}"));
+        assert_eq!(outer, "[NX-FS001] spawn engine: Not found: /x");
+        // Text that merely looks bracketed is not a tag.
+        let s = coded(ErrorCode::FsOther, "[NX-lower] x");
+        assert_eq!(s, "[NX-FS099] [NX-lower] x");
     }
 
     #[test]

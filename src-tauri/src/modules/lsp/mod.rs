@@ -6,6 +6,7 @@
 
 pub mod session;
 
+use crate::modules::errors::{coded, ErrorCode};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, RwLock};
@@ -52,7 +53,7 @@ pub async fn lsp_start(
         )
     })
     .await
-    .map_err(|e| e.to_string())??;
+    .map_err(|e| coded(ErrorCode::LspOther, e.to_string()))??;
 
     let id = state.next_id.fetch_add(1, Ordering::Relaxed);
     state.sessions.write().unwrap().insert(id, Arc::new(result));
@@ -73,11 +74,11 @@ pub async fn lsp_request(
         .unwrap()
         .get(&session_id)
         .cloned()
-        .ok_or_else(|| "no LSP session".to_string())?;
+        .ok_or_else(|| coded(ErrorCode::LspOther, "no LSP session"))?;
 
     tauri::async_runtime::spawn_blocking(move || session.request_blocking(method, params))
         .await
-        .map_err(|e| e.to_string())?
+        .map_err(|e| coded(ErrorCode::LspOther, e.to_string()))?
 }
 
 /// Send a JSON-RPC notification (fire-and-forget) to the LSP server.
@@ -94,7 +95,7 @@ pub fn lsp_notify(
         .unwrap()
         .get(&session_id)
         .cloned()
-        .ok_or_else(|| "no LSP session".to_string())?
+        .ok_or_else(|| coded(ErrorCode::LspOther, "no LSP session"))?
         .notify(method, params)
 }
 

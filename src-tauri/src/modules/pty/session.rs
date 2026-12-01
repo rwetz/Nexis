@@ -4,6 +4,7 @@
 // ║  2026                                ║
 // ╚══════════════════════════════════════╝
 
+use crate::modules::errors::{coded, ErrorCode};
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -175,19 +176,29 @@ pub fn spawn(
         pixel_width: 0,
         pixel_height: 0,
     };
-    let pair = pty_system.openpty(size).map_err(|e| e.to_string())?;
+    let pair = pty_system
+        .openpty(size)
+        .map_err(|e| coded(ErrorCode::PtyOther, e.to_string()))?;
 
     let cmd = shell_init::build_command(cwd, workspace, extra_env, shell_override)?;
-    let mut child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
+    let mut child = pair
+        .slave
+        .spawn_command(cmd)
+        .map_err(|e| coded(ErrorCode::PtyOther, e.to_string()))?;
     drop(pair.slave);
 
     // Kill the child if any of the pipe setup below fails so the spawned shell
     // can't outlive an aborted pty_open.
     let mut guard = ChildKillGuard::new(child.clone_killer());
     let killer = child.clone_killer();
-    let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
+    let mut reader = pair
+        .master
+        .try_clone_reader()
+        .map_err(|e| coded(ErrorCode::PtyOther, e.to_string()))?;
     let writer: Arc<Mutex<Box<dyn Write + Send>>> = Arc::new(Mutex::new(
-        pair.master.take_writer().map_err(|e| e.to_string())?,
+        pair.master
+            .take_writer()
+            .map_err(|e| coded(ErrorCode::PtyOther, e.to_string()))?,
     ));
     guard.disarm();
 
@@ -246,7 +257,7 @@ pub fn spawn(
                 }
             }
         })
-        .map_err(|e| format!("spawn pty writer thread: {e}"))?;
+        .map_err(|e| coded(ErrorCode::PtyOther, format!("spawn pty writer thread: {e}")))?;
 
     // Watchdog sentinels: flipped when the reader/flusher thread exits for
     // any reason, panic included (pitfall #8 defense-in-depth — see watchdog.rs).
@@ -306,7 +317,7 @@ pub fn spawn(
                 log::warn!("pty backpressure: dropped {dropped_bytes} bytes (cap {MAX_PENDING})");
             }
         })
-        .map_err(|e| format!("spawn pty reader thread: {e}"))?;
+        .map_err(|e| coded(ErrorCode::PtyOther, format!("spawn pty reader thread: {e}")))?;
 
     let on_data_flush = on_data.clone();
     let pending_f = pending.clone();
@@ -342,7 +353,12 @@ pub fn spawn(
                 }
             }
         })
-        .map_err(|e| format!("spawn pty flusher thread: {e}"))?;
+        .map_err(|e| {
+            coded(
+                ErrorCode::PtyOther,
+                format!("spawn pty flusher thread: {e}"),
+            )
+        })?;
 
     // The watchdog needs its own channel handle — it must be able to surface
     // a notice precisely when the flusher (the normal sender) is dead.
@@ -392,7 +408,7 @@ pub fn spawn(
                 log::debug!("pty exit send failed (channel closed): {e}");
             }
         })
-        .map_err(|e| format!("spawn pty waiter thread: {e}"))?;
+        .map_err(|e| coded(ErrorCode::PtyOther, format!("spawn pty waiter thread: {e}")))?;
 
     // All three I/O threads are live — disarm so the child is not killed.
     spawn_guard.disarm();

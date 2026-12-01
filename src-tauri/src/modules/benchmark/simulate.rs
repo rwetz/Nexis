@@ -3,6 +3,7 @@
 //! engines replace `run` with actual inference timing behind the same trait.
 
 use crate::modules::benchmark::domain::*;
+use crate::modules::errors::{coded, ErrorCode};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::sleep;
 use std::time::Duration;
@@ -124,7 +125,7 @@ pub fn run_simulated(
     };
     let check = || {
         if cancel.load(Ordering::Relaxed) {
-            Err("cancelled".to_string())
+            Err(coded(ErrorCode::BenchCancelled, "cancelled"))
         } else {
             Ok(())
         }

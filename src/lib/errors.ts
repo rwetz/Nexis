@@ -148,6 +148,134 @@ export const ERROR_CATALOGUE: Record<string, ErrorInfo> = {
     title: "That WSL distro name is not valid",
     hint: "Pick the distro from the workspace switcher.",
   },
+
+  "NX-PTY099": {
+    title: "The terminal hit an internal problem",
+    hint: "Close the tab and open a new one. If it keeps happening, the system may be short on memory or threads.",
+  },
+
+  "NX-ML001": {
+    title: "The ML engine (Axon) was not found",
+    hint: "Install it from ML Lab, or point ML Lab at the engine binary.",
+  },
+  "NX-ML002": {
+    title: "There is no prebuilt ML engine for this computer",
+    hint: "Build Axon from source, then point ML Lab at the binary.",
+  },
+  "NX-ML003": {
+    title: "The ML engine could not be downloaded",
+    hint: "Check your connection and try again.",
+  },
+  "NX-ML004": {
+    title: "That file is not a working ML engine",
+    hint: "It was removed. Download the engine again from ML Lab.",
+  },
+  "NX-ML005": {
+    title: "The ML project folder can't be used",
+    hint: "Check it still exists and is inside your workspace.",
+  },
+  "NX-ML006": {
+    title: "That is not a Python interpreter",
+    hint: "Pick a python or python3 executable in ML Lab's environment picker.",
+  },
+  "NX-ML007": {
+    title: "This ML run has already ended",
+    hint: "Start a new run.",
+  },
+  "NX-ML099": { title: "ML Lab hit a problem", hint: "" },
+
+  "NX-BENCH001": {
+    title: "This benchmark backend is not available",
+    hint: "Locate or install it in the Backends panel.",
+  },
+  "NX-BENCH002": { title: "The benchmark was cancelled", hint: "" },
+  "NX-BENCH003": {
+    title: "The model could not be loaded",
+    hint: "Check the file is a complete model in a format this backend supports.",
+  },
+  "NX-BENCH004": { title: "The benchmark run failed", hint: "" },
+  "NX-BENCH099": { title: "The benchmark hit a problem", hint: "" },
+
+  "NX-SEC001": {
+    title: "Your system's credential store refused the request",
+    hint: "Unlock it (Keychain, Credential Manager or your keyring) and try again.",
+  },
+  "NX-SEC099": { title: "A stored secret could not be read or saved", hint: "" },
+
+  "NX-DATA099": {
+    title: "Nexis could not read or write its own data",
+    hint: "Check there is free disk space and that Nexis's data folder is writable.",
+  },
+
+  "NX-SHARE001": {
+    title: "The share server could not open its port",
+    hint: "Another app may be using it. Pick a different port or close that app.",
+  },
+  "NX-SHARE002": {
+    title: "The share token is not valid",
+    hint: "Use at least 16 letters and digits.",
+  },
+  "NX-SHARE099": { title: "Sharing hit a problem", hint: "" },
+
+  "NX-LINK001": { title: "The running Nexis refused the link", hint: "" },
+  "NX-LINK099": { title: "The link could not be opened", hint: "" },
+
+  "NX-LSP001": {
+    title: "The language server could not start",
+    hint: "Check it is installed and on PATH.",
+  },
+  "NX-LSP002": {
+    title: "The language server stopped answering",
+    hint: "It restarts on its own. If it keeps happening, reopen the file.",
+  },
+  "NX-LSP099": { title: "The language server hit a problem", hint: "" },
+
+  "NX-DAP001": {
+    title: "The debugger could not start",
+    hint: "Check the debug adapter is installed and on PATH.",
+  },
+  "NX-DAP002": {
+    title: "The debugger stopped answering",
+    hint: "Stop the session and start it again.",
+  },
+  "NX-DAP099": { title: "The debugger hit a problem", hint: "" },
+
+  "NX-SHELL001": { title: "The command was empty", hint: "" },
+  "NX-SHELL002": {
+    title: "The command's working folder is not a folder",
+    hint: "Run it from a folder that exists.",
+  },
+  "NX-SHELL099": { title: "The command could not be run", hint: "" },
+
+  "NX-ATLAS001": {
+    title: "The GitHub CLI (gh) is not installed",
+    hint: "Install gh and run gh auth login to see pull requests in Atlas.",
+  },
+  "NX-ATLAS002": {
+    title: "GitHub took too long to answer",
+    hint: "Atlas tries again on the next refresh.",
+  },
+  "NX-ATLAS003": {
+    title: "atlas.toml has an error",
+    hint: "Open it from Atlas and fix the line named below.",
+  },
+  "NX-ATLAS099": { title: "Atlas hit a problem", hint: "" },
+
+  "NX-SEARCH001": {
+    title: "The search pattern is not valid",
+    hint: "Check the regular expression or glob for an unclosed bracket or stray character.",
+  },
+  "NX-SEARCH099": { title: "The search failed", hint: "" },
+
+  "NX-REC099": {
+    title: "The recording could not be saved",
+    hint: "Check the folder exists and has free space.",
+  },
+
+  "NX-APP099": {
+    title: "Nexis hit an internal problem",
+    hint: "Try again. If it keeps happening, restart Nexis.",
+  },
 };
 
 export type DescribedError = {

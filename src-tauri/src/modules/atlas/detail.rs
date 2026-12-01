@@ -6,6 +6,7 @@
 //! the two things a summary cannot carry: the per-file status list and the
 //! stash messages. The frontend pairs them with the summary it already holds.
 
+use crate::modules::errors::{coded, ErrorCode};
 use chrono::{DateTime, FixedOffset};
 use git2::{Repository, Status, StatusOptions};
 use serde::Serialize;
@@ -108,7 +109,8 @@ fn repo_activity(repo: &Repository) -> Vec<ActivityDay> {
 }
 
 pub fn repo_detail(path: &Path) -> Result<RepoDetail, String> {
-    let mut repo = Repository::open(path).map_err(|e| e.message().to_string())?;
+    let mut repo = Repository::open(path)
+        .map_err(|e| coded(ErrorCode::AtlasOther, e.message().to_string()))?;
 
     let mut opts = StatusOptions::new();
     opts.include_untracked(true)
@@ -116,7 +118,7 @@ pub fn repo_detail(path: &Path) -> Result<RepoDetail, String> {
         .exclude_submodules(true);
     let statuses = repo
         .statuses(Some(&mut opts))
-        .map_err(|e| e.message().to_string())?;
+        .map_err(|e| coded(ErrorCode::AtlasOther, e.message().to_string()))?;
 
     let mut files: Vec<FileChange> = Vec::with_capacity(statuses.len());
     for entry in statuses.iter() {

@@ -9,6 +9,7 @@
 // `clippy -- -D warnings` turns a new one into a build failure.
 #![warn(clippy::unwrap_used, clippy::expect_used)]
 
+use crate::modules::errors::{coded, ErrorCode};
 use std::collections::HashMap;
 use std::io::{BufReader, Read, Write};
 use std::process::{Child, Stdio};
@@ -70,9 +71,12 @@ impl LspSession {
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
 
-        let mut child = cmd
-            .spawn()
-            .map_err(|e| format!("lsp: failed to start '{server_cmd}': {e}"))?;
+        let mut child = cmd.spawn().map_err(|e| {
+            coded(
+                ErrorCode::LspStartFailed,
+                format!("lsp: failed to start '{server_cmd}': {e}"),
+            )
+        })?;
 
         // Tree-kill guard, set up before anything can fail out of this
         // function. See the `_job` field for why `kill()` alone is not enough
@@ -86,8 +90,14 @@ impl LspSession {
             }
         };
 
-        let stdin = child.stdin.take().ok_or("lsp: no stdin pipe")?;
-        let stdout = child.stdout.take().ok_or("lsp: no stdout pipe")?;
+        let stdin = child
+            .stdin
+            .take()
+            .ok_or_else(|| coded(ErrorCode::LspOther, "lsp: no stdin pipe"))?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| coded(ErrorCode::LspOther, "lsp: no stdout pipe"))?;
 
         let stdin = Arc::new(Mutex::new(Box::new(stdin) as Box<dyn Write + Send>));
         let pending: PendingMap = Arc::new(Mutex::new(HashMap::new()));
@@ -140,7 +150,7 @@ impl LspSession {
         }
 
         rx.recv_timeout(Duration::from_secs(30))
-            .map_err(|e| format!("lsp timeout ({e})"))?
+            .map_err(|e| coded(ErrorCode::LspTimedOut, format!("lsp timeout ({e})")))?
     }
 
     pub fn notify(&self, method: String, params: Option<Value>) -> Result<(), String> {
@@ -271,13 +281,15 @@ type SharedStdin = Arc<Mutex<Box<dyn Write + Send>>>;
 
 /// Frame and write a JSON-RPC message to the server's stdin.
 fn write_message(stdin: &Mutex<Box<dyn Write + Send>>, msg: &Value) -> Result<(), String> {
-    let body = serde_json::to_string(msg).map_err(|e| e.to_string())?;
+    let body = serde_json::to_string(msg).map_err(|e| coded(ErrorCode::LspOther, e.to_string()))?;
     let header = format!("Content-Length: {}\r\n\r\n", body.len());
     let mut buf = header.into_bytes();
     buf.extend_from_slice(body.as_bytes());
     let mut w = stdin.lock().unwrap_or_else(|e| e.into_inner());
-    w.write_all(&buf).map_err(|e| e.to_string())?;
-    w.flush().map_err(|e| e.to_string())
+    w.write_all(&buf)
+        .map_err(|e| coded(ErrorCode::LspOther, e.to_string()))?;
+    w.flush()
+        .map_err(|e| coded(ErrorCode::LspOther, e.to_string()))
 }
 
 fn reader_loop<R: Read>(

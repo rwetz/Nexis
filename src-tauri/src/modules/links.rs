@@ -20,6 +20,7 @@
 //! dataset to show in it. The webview still asks before acting on a path
 //! outside the open workspace (window/deepLinks.ts).
 
+use crate::modules::errors::{coded, io_at, ErrorCode};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::hash::{BuildHasher, Hasher};
@@ -154,27 +155,32 @@ fn random_token() -> String {
 
 /// Send `url` to the running app named `app`. `Ok(())` means it accepted it.
 pub fn send(app: &str, url: &str) -> Result<(), String> {
-    let path = endpoint_path(app).ok_or("no local data dir")?;
-    let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
-    let ep: Endpoint = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let path =
+        endpoint_path(app).ok_or_else(|| coded(ErrorCode::LinkOther, "no local data dir"))?;
+    let text = std::fs::read_to_string(&path).map_err(|e| io_at(&e, path.as_ref()))?;
+    let ep: Endpoint =
+        serde_json::from_str(&text).map_err(|e| coded(ErrorCode::LinkOther, e.to_string()))?;
     let addr = SocketAddr::from(([127, 0, 0, 1], ep.port));
-    let mut stream =
-        TcpStream::connect_timeout(&addr, Duration::from_millis(600)).map_err(|e| e.to_string())?;
+    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(600))
+        .map_err(|e| coded(ErrorCode::LinkOther, e.to_string()))?;
     stream
         .set_read_timeout(Some(Duration::from_secs(2)))
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| coded(ErrorCode::LinkOther, e.to_string()))?;
     let line = serde_json::json!({ "token": ep.token, "url": url }).to_string();
     stream
         .write_all(format!("{line}\n").as_bytes())
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| coded(ErrorCode::LinkOther, e.to_string()))?;
     let mut reply = String::new();
     BufReader::new(stream)
         .read_line(&mut reply)
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| coded(ErrorCode::LinkOther, e.to_string()))?;
     if reply.trim() == "ok" {
         Ok(())
     } else {
-        Err(format!("refused: {}", reply.trim()))
+        Err(coded(
+            ErrorCode::LinkRefused,
+            format!("refused: {}", reply.trim()),
+        ))
     }
 }
 

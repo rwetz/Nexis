@@ -44,6 +44,7 @@ import {
   uninstall,
 } from "@/modules/welcome/backgroundLibrary";
 import { openHostUrl } from "@/platform/opener";
+import { formatError } from "@/lib/errors";
 
 type Props = {
   open: boolean;
@@ -65,7 +66,7 @@ export function BackgroundLibraryDialog({ open, onOpenChange, onChanged }: Props
     setIndex(null);
     fetchIndex()
       .then(setIndex)
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+      .catch((e: unknown) => setError(formatError(e)));
     listInstalled()
       .then(setInstalled)
       .catch(() => setInstalled([]));
@@ -95,7 +96,7 @@ export function BackgroundLibraryDialog({ open, onOpenChange, onChanged }: Props
       onChanged();
       await setWelcomeBackgroundId(libraryPrefId(entry.id));
     } catch (e) {
-      setItemError((x) => ({ ...x, [entry.id]: e instanceof Error ? e.message : String(e) }));
+      setItemError((x) => ({ ...x, [entry.id]: formatError(e) }));
     } finally {
       setBusy(({ [entry.id]: _drop, ...rest }) => rest);
     }

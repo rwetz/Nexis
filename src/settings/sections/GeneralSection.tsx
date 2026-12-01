@@ -70,6 +70,7 @@ import { DEFAULT_PREFERENCES } from "@/modules/settings/store";
 import { SectionHeader } from "../components/SectionHeader";
 import { PrefSlider } from "../components/PrefSlider";
 import { SettingRow } from "../components/SettingRow";
+import { formatError } from "@/lib/errors";
 
 const APPEARANCE: {
   id: ThemePref;
@@ -159,7 +160,7 @@ export function GeneralSection() {
       const path = await settingsNative.exportDiagnostics(sanitizedConfig);
       setDiagResult(path);
     } catch (e) {
-      setDiagResult(`Export failed: ${String(e)}`);
+      setDiagResult(`Export failed: ${formatError(e)}`);
     } finally {
       setDiagBusy(false);
     }

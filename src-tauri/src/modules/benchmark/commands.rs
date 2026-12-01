@@ -15,6 +15,7 @@ use crate::modules::benchmark::bench;
 use crate::modules::benchmark::domain::*;
 use crate::modules::benchmark::scan;
 use crate::modules::benchmark::state::BenchState;
+use crate::modules::errors::{coded, ErrorCode};
 use tauri::{AppHandle, Manager, State};
 
 /// Which engines are compiled in and which of them can actually run here.
@@ -41,7 +42,7 @@ pub async fn bench_scan_models(paths: Vec<String>) -> Result<Vec<ModelInfo>, Str
 #[tauri::command]
 pub fn bench_run(app: AppHandle, state: State<BenchState>, job: BenchJob) -> Result<(), String> {
     if job.models.is_empty() || job.backend_ids.is_empty() {
-        return Err("nothing to benchmark".into());
+        return Err(coded(ErrorCode::BenchOther, "nothing to benchmark"));
     }
     let cancel = state.register(&job.job_id);
     bench::start(app, job, cancel);

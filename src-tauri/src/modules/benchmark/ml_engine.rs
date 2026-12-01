@@ -5,6 +5,7 @@
 //! real wgpu/ndarray compute, real `mem/gpu_mb`, real validation accuracy.
 
 use crate::modules::benchmark::domain::*;
+use crate::modules::errors::{coded, ErrorCode};
 use crate::modules::proc::command as new_command;
 use serde_json::Value;
 use std::io::{BufRead, BufReader, Write};
@@ -153,9 +154,10 @@ pub fn run(
     let run_guard = tempfile::Builder::new()
         .prefix("nexis-benchmark-")
         .tempdir()
-        .map_err(|e| format!("temp dir: {e}"))?;
+        .map_err(|e| coded(ErrorCode::BenchOther, format!("temp dir: {e}")))?;
     let run_dir = run_guard.path().to_path_buf();
-    write_train_toml(&run_dir, config).map_err(|e| format!("train.toml: {e}"))?;
+    write_train_toml(&run_dir, config)
+        .map_err(|e| coded(ErrorCode::BenchOther, format!("train.toml: {e}")))?;
 
     emit(mk(RunPhase::Loading, 0, None));
 
@@ -167,14 +169,19 @@ pub fn run(
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
     configure(&mut cmd);
-    let mut child = cmd.spawn().map_err(|e| format!("spawn Axon: {e}"))?;
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| coded(ErrorCode::BenchOther, format!("spawn Axon: {e}")))?;
     let pid = child.id();
 
     let stop_mem = Arc::new(AtomicBool::new(false));
     let peak_rss = Arc::new(Mutex::new(0u64));
     spawn_mem_sampler(pid, stop_mem.clone(), peak_rss.clone());
 
-    let stdout = child.stdout.take().ok_or("no stdout")?;
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| coded(ErrorCode::BenchOther, "no stdout"))?;
     let mut stdin = child.stdin.take();
     let reader = BufReader::new(stdout);
 
@@ -240,7 +247,7 @@ pub fn run(
         std::thread::sleep(Duration::from_millis(150));
         kill_tree(pid);
         let _ = child.wait();
-        return Err("cancelled".into());
+        return Err(coded(ErrorCode::BenchCancelled, "cancelled"));
     }
     let _ = child.wait();
 

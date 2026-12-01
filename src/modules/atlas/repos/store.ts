@@ -168,7 +168,7 @@ export const useAtlasStore = create<AtlasState>((set, get) => ({
         }
       }
     } catch (e) {
-      const message = String(e);
+      const message = formatError(e);
       set({ scanError: message });
       toast.error("Scan failed", { description: message });
     } finally {
@@ -190,7 +190,7 @@ export const useAtlasStore = create<AtlasState>((set, get) => ({
     } catch (e) {
       // Not a toast: PR counts are an extra, and an error here would repeat
       // on every refresh for anyone without `gh`.
-      set({ prsUnavailable: String(e) });
+      set({ prsUnavailable: formatError(e) });
     }
   },
 
@@ -295,7 +295,7 @@ export const useAtlasStore = create<AtlasState>((set, get) => ({
       if (get().activeRepo !== path) return;
       set({ city, cityLoading: false, fitNonce: get().fitNonce + 1 });
     } catch (e) {
-      const message = String(e);
+      const message = formatError(e);
       if (get().activeRepo !== path) return;
       set({ cityError: message, cityLoading: false, city: null });
       toast.error("Could not read repo", { description: message });
