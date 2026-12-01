@@ -320,7 +320,10 @@ pub(crate) fn validate_wsl_distro_name(distro: &str) -> Result<(), String> {
     if is_safe_distro_name(distro) {
         Ok(())
     } else {
-        Err(format!("unsafe WSL distro name: {distro}"))
+        Err(coded(
+            ErrorCode::WslInvalidDistro,
+            format!("unsafe WSL distro name: {distro}"),
+        ))
     }
 }
 
@@ -410,10 +413,12 @@ fn looks_utf16le(bytes: &[u8]) -> bool {
 fn run_wsl(args: &[&str]) -> Result<String, String> {
     let mut cmd = crate::modules::proc::command("wsl.exe");
     cmd.args(args);
-    let out = cmd.output().map_err(|e| e.to_string())?;
+    let out = cmd
+        .output()
+        .map_err(|e| coded(ErrorCode::WslSpawnFailed, format!("wsl.exe: {e}")))?;
     if !out.status.success() {
         let stderr = decode_command_output(&out.stderr);
-        return Err(stderr.trim().to_string());
+        return Err(coded(ErrorCode::WslCommandFailed, stderr.trim()));
     }
     Ok(decode_command_output(&out.stdout))
 }
@@ -431,10 +436,15 @@ pub(crate) fn wsl_exec_capture(
         .arg("--exec")
         .arg(program)
         .args(args);
-    let out = cmd.output().map_err(|e| e.to_string())?;
+    let out = cmd
+        .output()
+        .map_err(|e| coded(ErrorCode::WslSpawnFailed, format!("wsl.exe: {e}")))?;
     if !out.status.success() {
         let stderr = decode_command_output(&out.stderr);
-        return Err(stderr.trim().to_string());
+        return Err(coded(
+            ErrorCode::WslCommandFailed,
+            format!("{program} in {distro}: {}", stderr.trim()),
+        ));
     }
     Ok(decode_command_output(&out.stdout))
 }
@@ -596,7 +606,10 @@ pub fn wsl_home_blocking(distro: String) -> Result<String, String> {
     #[cfg(not(windows))]
     {
         let _ = distro;
-        Err("WSL is only available on Windows".into())
+        Err(coded(
+            ErrorCode::WslUnavailable,
+            "WSL is only available on Windows",
+        ))
     }
     #[cfg(windows)]
     {

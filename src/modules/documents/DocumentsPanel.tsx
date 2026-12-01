@@ -22,6 +22,7 @@ import { openFiles } from "@/platform/dialogs";
 import type { DocumentFormat } from "@/modules/tabs";
 import { jsonToDocx } from "./lib/docxFormat";
 import { documentFormatFor, newDocumentPath } from "./lib/paths";
+import { formatError } from "@/lib/errors";
 
 type Props = {
   workspaceRoot: string | null;
@@ -180,7 +181,7 @@ export function DocumentsPanel({ workspaceRoot, onOpenDocument, activePath = nul
         onOpenDocument(path, format);
       } catch (e) {
         toast.error("Could not create the document", {
-          description: e instanceof Error ? e.message : String(e),
+          description: formatError(e),
         });
       }
     },

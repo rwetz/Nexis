@@ -17,6 +17,7 @@ import { basename } from "@/lib/path";
 import { cn } from "@/lib/utils";
 import type { GitWorktreeEntry } from "@/domain/native-types";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { formatError } from "@/lib/errors";
 
 type Props = {
   repoRoot: string;
@@ -44,7 +45,7 @@ export function WorktreeSection({ repoRoot, onOpenWorktree }: Props) {
       const list = await git.gitWorktreeList(repoRoot);
       setWorktrees(list);
     } catch (e) {
-      setError(String(e));
+      setError(formatError(e));
     } finally {
       setLoading(false);
     }
@@ -60,7 +61,7 @@ export function WorktreeSection({ repoRoot, onOpenWorktree }: Props) {
         await git.gitWorktreeRemove(repoRoot, path);
         await load();
       } catch (e) {
-        setError(String(e));
+        setError(formatError(e));
       }
     },
     [repoRoot, load],
@@ -79,7 +80,7 @@ export function WorktreeSection({ repoRoot, onOpenWorktree }: Props) {
       setAddNewBranch(false);
       await load();
     } catch (e) {
-      setError(String(e));
+      setError(formatError(e));
     } finally {
       setAddBusy(false);
     }

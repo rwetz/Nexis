@@ -108,6 +108,7 @@ import {
   useWorkspaceEnvStore,
   workspaceScopeKey,
 } from "@/platform/workspaces";
+import { formatError } from "@/lib/errors";
 
 /** Release feed for the standalone (Rust) engine — the WSL steps fetch the
  *  Linux build from here. The in-app download uses the Rust-side pin, not
@@ -2841,7 +2842,7 @@ function HyperparamForm({
       setStatus("Saved");
       if (thenTrain) onSaveTrain();
     } catch (e) {
-      setStatus(`Save failed: ${String(e)}`);
+      setStatus(`Save failed: ${formatError(e)}`);
     } finally {
       setSaving(false);
     }
@@ -3074,7 +3075,7 @@ function DataSourceForm({
       setStatus("Saved");
       if (thenTrain) onSaveTrain();
     } catch (e) {
-      setStatus(`Save failed: ${String(e)}`);
+      setStatus(`Save failed: ${formatError(e)}`);
     } finally {
       setSaving(false);
     }

@@ -25,49 +25,110 @@ use std::fmt::{Display, Formatter};
 use std::io;
 use std::path::Path;
 
-/// One stable code per distinct, user-actionable failure.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ErrorCode {
+macro_rules! error_codes {
+    ($( $(#[doc = $doc:literal])* $variant:ident => $code:literal, )*) => {
+        /// One stable code per distinct, user-actionable failure.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub enum ErrorCode {
+            $( $(#[doc = $doc])* $variant, )*
+        }
+
+        impl ErrorCode {
+            #[cfg(test)]
+            pub const ALL: &'static [ErrorCode] = &[$(ErrorCode::$variant),*];
+
+            pub fn as_str(self) -> &'static str {
+                match self {
+                    $( ErrorCode::$variant => $code, )*
+                }
+            }
+        }
+    };
+}
+
+// Codes are permanent. Add new ones at the end of their family; never
+// renumber, reuse or delete one. Each needs an entry in ERROR_CATALOGUE in
+// `src/lib/errors.ts` (enforced by `src/lib/errors.test.ts`).
+error_codes! {
     /// A path that should exist does not (moved, renamed or deleted).
-    FsNotFound,
+    FsNotFound => "NX-FS001",
     /// The OS refused access to a path.
-    FsPermissionDenied,
+    FsPermissionDenied => "NX-FS002",
     /// A folder was expected but the path is a file.
-    FsNotADirectory,
+    FsNotADirectory => "NX-FS003",
+    /// Creating or renaming onto a path that is already taken.
+    FsAlreadyExists => "NX-FS004",
+    /// A file over Nexis's read or write cap.
+    FsTooLarge => "NX-FS005",
     /// Any other filesystem failure.
-    FsOther,
+    FsOther => "NX-FS099",
+
     /// The terminal's starting folder does not exist any more.
-    PtyCwdMissing,
+    PtyCwdMissing => "NX-PTY001",
     /// The terminal's starting folder is a file, not a folder.
-    PtyCwdNotADirectory,
+    PtyCwdNotADirectory => "NX-PTY002",
     /// The terminal's starting folder is outside every authorized workspace.
-    PtyCwdUnauthorized,
+    PtyCwdUnauthorized => "NX-PTY003",
+
+    /// Git is not on PATH.
+    GitNotInstalled => "NX-GIT001",
+    /// Git is older than Nexis supports.
+    GitTooOld => "NX-GIT002",
+    /// The folder is not inside a git repository.
+    GitNotARepository => "NX-GIT003",
+    /// The branch has no upstream to push to or pull from.
+    GitNoUpstream => "NX-GIT004",
+    /// The remote wants credentials Nexis does not have.
+    GitAuthRequired => "NX-GIT005",
+    /// SSH does not trust the remote's host key yet.
+    GitHostKeyUnverified => "NX-GIT006",
+    /// No user.name / user.email configured, so git cannot commit.
+    GitIdentityUnknown => "NX-GIT007",
+    /// A git operation took too long and was stopped.
+    GitTimedOut => "NX-GIT008",
+    /// Commit attempted with an empty message.
+    GitEmptyCommitMessage => "NX-GIT009",
+    /// A file too large to diff.
+    GitFileTooLarge => "NX-GIT010",
+    /// A path outside the authorized workspace.
+    GitPathOutsideWorkspace => "NX-GIT011",
+    /// A symlink Nexis refused to follow.
+    GitSymlinkRejected => "NX-GIT012",
+    /// A path git cannot use.
+    GitInvalidPath => "NX-GIT013",
+    /// A folder was expected for a git operation.
+    GitNotADirectory => "NX-GIT014",
+    /// Git could not be started at all.
+    GitSpawnFailed => "NX-GIT015",
+    /// Git ran and reported a failure.
+    GitCommandFailed => "NX-GIT099",
+
+    /// The address is blocked outright (cloud metadata, a reserved name).
+    NetHostBlocked => "NX-NET001",
+    /// A local or private address used where only public ones are allowed.
+    NetPrivateAddress => "NX-NET002",
+    /// The host name did not resolve.
+    NetDnsFailed => "NX-NET003",
+    /// The server could not be reached (refused, reset, TLS failure).
+    NetConnectFailed => "NX-NET004",
+    /// The request took too long.
+    NetTimedOut => "NX-NET005",
+    /// The URL is malformed or uses a scheme Nexis will not fetch.
+    NetInvalidUrl => "NX-NET006",
+    /// Any other failure while sending or receiving.
+    NetOther => "NX-NET099",
+
+    /// WSL is only available on Windows.
+    WslUnavailable => "NX-WSL001",
+    /// wsl.exe could not be started.
+    WslSpawnFailed => "NX-WSL002",
+    /// A command inside the distro failed.
+    WslCommandFailed => "NX-WSL003",
+    /// The distro name is not one Nexis will pass to wsl.exe.
+    WslInvalidDistro => "NX-WSL004",
 }
 
 impl ErrorCode {
-    #[cfg(test)]
-    pub const ALL: [ErrorCode; 7] = [
-        ErrorCode::FsNotFound,
-        ErrorCode::FsPermissionDenied,
-        ErrorCode::FsNotADirectory,
-        ErrorCode::FsOther,
-        ErrorCode::PtyCwdMissing,
-        ErrorCode::PtyCwdNotADirectory,
-        ErrorCode::PtyCwdUnauthorized,
-    ];
-
-    pub fn as_str(self) -> &'static str {
-        match self {
-            ErrorCode::FsNotFound => "NX-FS001",
-            ErrorCode::FsPermissionDenied => "NX-FS002",
-            ErrorCode::FsNotADirectory => "NX-FS003",
-            ErrorCode::FsOther => "NX-FS099",
-            ErrorCode::PtyCwdMissing => "NX-PTY001",
-            ErrorCode::PtyCwdNotADirectory => "NX-PTY002",
-            ErrorCode::PtyCwdUnauthorized => "NX-PTY003",
-        }
-    }
-
     /// Filesystem code for an `io::Error`, by kind rather than OS number so it
     /// reads the same on Windows, macOS and Linux.
     pub fn for_io(e: &io::Error) -> ErrorCode {
@@ -75,6 +136,7 @@ impl ErrorCode {
             io::ErrorKind::NotFound => ErrorCode::FsNotFound,
             io::ErrorKind::PermissionDenied => ErrorCode::FsPermissionDenied,
             io::ErrorKind::NotADirectory => ErrorCode::FsNotADirectory,
+            io::ErrorKind::AlreadyExists => ErrorCode::FsAlreadyExists,
             _ => ErrorCode::FsOther,
         }
     }
@@ -99,6 +161,7 @@ pub fn io_at(e: &io::Error, path: &Path) -> String {
         ErrorCode::FsNotFound => "Not found",
         ErrorCode::FsPermissionDenied => "Permission denied",
         ErrorCode::FsNotADirectory => "Not a folder",
+        ErrorCode::FsAlreadyExists => "Already exists",
         _ => "Could not access",
     };
     coded(code, format!("{what}: {} ({e})", path.display()))
@@ -111,7 +174,7 @@ mod tests {
     #[test]
     fn codes_are_unique_and_well_formed() {
         let mut seen = std::collections::HashSet::new();
-        for c in ErrorCode::ALL {
+        for &c in ErrorCode::ALL {
             let s = c.as_str();
             assert!(seen.insert(s), "duplicate code {s}");
             assert!(s.starts_with("NX-"), "{s}");

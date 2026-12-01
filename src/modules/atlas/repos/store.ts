@@ -13,6 +13,7 @@ import {
 // Type-only: the store holds the canvas's current block but never imports the
 // renderer. `layout` depends on `./types`, not on this file, so there is no cycle.
 import type { Block } from "@/modules/atlas/map/layout";
+import { formatError } from "@/lib/errors";
 
 /** Which view is on screen. Both read the same scan. */
 export type Mode = "list" | "map";
@@ -261,7 +262,7 @@ export const useAtlasStore = create<AtlasState>((set, get) => ({
       // Selection may have moved while we were fetching.
       if (get().selectedPath === selectedPath) set({ detail });
     } catch (e) {
-      toast.error("Could not load repo detail", { description: String(e) });
+      toast.error("Could not load repo detail", { description: formatError(e) });
       set({ detailOpen: false, detail: null });
     } finally {
       set({ detailLoading: false });

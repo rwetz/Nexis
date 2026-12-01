@@ -17,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { filesystem } from "@/platform/filesystem";
 import { useEffect, useRef, useState } from "react";
+import { formatError } from "@/lib/errors";
 
 type Props = {
   open: boolean;
@@ -90,7 +91,7 @@ export function NewEditorDialog({
       onCreated(path);
       onOpenChange(false);
     } catch (e) {
-      setError(String(e));
+      setError(formatError(e));
     }
   };
 

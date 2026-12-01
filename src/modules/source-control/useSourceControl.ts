@@ -9,6 +9,7 @@ import type { GitRepoInfo, GitStatusSnapshot } from "@/domain/native-types";
 import { noteGitErrorIfMissing } from "@/lib/missingTools";
 import { useWorkspaceEnvStore, workspaceScopeKey } from "@/platform/workspaces";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { formatError } from "@/lib/errors";
 
 const AUTO_FETCH_THROTTLE_MS = 5 * 60_000;
 const AUTO_FETCH_LRU_LIMIT = 16;
@@ -69,10 +70,11 @@ type SourceControlSummaryState = {
 };
 
 function normalizeError(error: unknown): string {
-  if (typeof error === "string") return error;
+  // Coded backend errors (NX-GIT…) become title, hint and detail.
+  if (typeof error === "string") return formatError(error);
   if (error && typeof error === "object" && "message" in error) {
     const message = (error as { message?: unknown }).message;
-    if (typeof message === "string") return message;
+    if (typeof message === "string") return formatError(message);
   }
   return "Unknown source control error";
 }

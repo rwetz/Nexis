@@ -16,7 +16,16 @@ Nearly every Tauri command returns `Result<_, String>` (229 as of 2026-11), and 
 
 A coded error is still a `String`, led by a tag: `[NX-FS001] Not found: <path> (<os text>)`. Rust builds it with `src-tauri/src/modules/errors.rs` (`coded`, `io_at`, the `ErrorCode` enum); the frontend decodes it with `src/lib/errors.ts:describeError` (title, hint, untagged detail, code). Surfaces show title, then hint, then detail plus code. Codes are permanent: add, never renumber or reuse.
 
-Codes so far: `NX-FS0xx` filesystem (`fs_read_dir`, `list_subdirs`), `NX-PTY0xx` terminal start-folder checks (`workspace.rs:authorize_spawn_cwd`). Consumers: the explorer's root error (`FileExplorer.tsx:RootError`), the terminal's spawn-failure notice (`useTerminalSession.ts:reportSpawnFailure`), and openPty's stale-cwd fallback, which keys on `NX-PTY001` and announces itself in the pane.
+Families (the `error_codes!` list in `errors.rs` is the registry):
+- `NX-FS0xx` filesystem: `io_at` codes an `io::Error` by kind; used by `fs/tree.rs`, `fs/file.rs` (read, write, the atomic-write commit, AI reads), `fs/mutate.rs` (create, rename, delete).
+- `NX-PTY0xx` terminal start folder: `workspace.rs:authorize_spawn_cwd`.
+- `NX-GIT0xx`: `GitError::code()`, applied in `From<GitError> for String` (the IPC boundary), so `Display` stays code-free for logs. I/O inside git takes the `NX-FS` code for its kind.
+- `NX-NET0xx` the HTTP proxy (`net.rs`): SSRF refusals, DNS, URL validation, and `reqwest_err` for send/receive (timeout vs connect vs other). The streaming `AiStreamEvent::Error` carries the same coded text.
+- `NX-WSL0xx`: `run_wsl` / `wsl_exec_capture` spawn and in-distro failures, distro-name validation.
+
+Frontend: `formatError` (title, hint, newline, detail and code) is the one string for toasts, status lines and panels; the explorer's toasts, git panel (`normalizeError` in both source-control hooks), documents, Atlas, editor dialogs and the AI chat error card (`chatError.ts`) go through it. The explorer's root error (`FileExplorer.tsx:RootError`) and the terminal's spawn-failure notice (`useTerminalSession.ts:reportSpawnFailure`) lay the parts out themselves. openPty's stale-cwd fallback keys on `NX-PTY001`.
+
+Detection is unanchored: wrappers prepend their own words ("Cannot connect to API: [NX-NET004] …"), so `describeError` finds the tag anywhere and removes it from the detail. Every existing frontend matcher on error text is a substring check, which is why a leading tag broke none of them; keep new matchers on the code, not the wording.
 
 ## Alternatives rejected
 

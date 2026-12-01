@@ -12,6 +12,8 @@
 use std::fmt::{Display, Formatter};
 use std::path::PathBuf;
 
+use crate::modules::errors::{coded, ErrorCode};
+
 #[derive(Debug)]
 pub enum GitError {
     NotInstalled,
@@ -44,6 +46,30 @@ pub enum GitError {
 }
 
 impl GitError {
+    /// The permanent `NX-GIT…` code for this failure (I/O failures take the
+    /// filesystem code for their kind).
+    pub fn code(&self) -> ErrorCode {
+        match self {
+            GitError::NotInstalled => ErrorCode::GitNotInstalled,
+            GitError::TooOld { .. } => ErrorCode::GitTooOld,
+            GitError::NotADirectory(_) => ErrorCode::GitNotADirectory,
+            GitError::NotARepository(_) => ErrorCode::GitNotARepository,
+            GitError::PathOutsideWorkspace(_) => ErrorCode::GitPathOutsideWorkspace,
+            GitError::InvalidPath(_) => ErrorCode::GitInvalidPath,
+            GitError::FileTooLarge { .. } => ErrorCode::GitFileTooLarge,
+            GitError::SymlinkRejected(_) => ErrorCode::GitSymlinkRejected,
+            GitError::NoUpstream => ErrorCode::GitNoUpstream,
+            GitError::AuthRequired(_) => ErrorCode::GitAuthRequired,
+            GitError::HostKeyUnverified => ErrorCode::GitHostKeyUnverified,
+            GitError::IdentityUnknown => ErrorCode::GitIdentityUnknown,
+            GitError::TimedOut(_) => ErrorCode::GitTimedOut,
+            GitError::EmptyCommitMessage => ErrorCode::GitEmptyCommitMessage,
+            GitError::CommandFailed { .. } => ErrorCode::GitCommandFailed,
+            GitError::Spawn(_) => ErrorCode::GitSpawnFailed,
+            GitError::Io(e) => ErrorCode::for_io(e),
+        }
+    }
+
     pub fn command(context: &'static str, detail: impl Into<String>) -> Self {
         GitError::CommandFailed {
             context,
@@ -133,8 +159,10 @@ impl From<std::io::Error> for GitError {
 }
 
 impl From<GitError> for String {
+    /// The IPC form: the code, then the message (`Display` stays code-free
+    /// for logs).
     fn from(value: GitError) -> Self {
-        value.to_string()
+        coded(value.code(), &value)
     }
 }
 
@@ -158,5 +186,15 @@ mod tests {
                 .contains("git is not available on PATH"),
             "frontend degradation notice matches on this phrase"
         );
+    }
+
+    #[test]
+    fn ipc_string_leads_with_the_code_and_keeps_the_message() {
+        let s: String = GitError::NoUpstream.into();
+        assert!(s.starts_with("[NX-GIT004] no upstream configured"), "{s}");
+        let s: String = GitError::NotInstalled.into();
+        assert!(s.contains("git is not available on PATH"), "{s}");
+        let s: String = GitError::Io(std::io::Error::from(std::io::ErrorKind::NotFound)).into();
+        assert!(s.starts_with("[NX-FS001]"), "{s}");
     }
 }

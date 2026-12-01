@@ -55,6 +55,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { SectionHeader } from "../components/SectionHeader";
 import { SettingRow } from "../components/SettingRow";
+import { formatError } from "@/lib/errors";
 
 /**
  * The command ledger's privacy and retention surface.
@@ -127,7 +128,7 @@ export function PrivacySection() {
       refresh();
     } catch (e) {
       toast.error("Could not forget those commands", {
-        description: String(e),
+        description: formatError(e),
       });
     }
   };
@@ -139,7 +140,7 @@ export function PrivacySection() {
       refresh();
     } catch (e) {
       toast.error("Could not forget this workspace", {
-        description: String(e),
+        description: formatError(e),
       });
     }
   };

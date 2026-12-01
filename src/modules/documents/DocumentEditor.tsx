@@ -41,6 +41,7 @@ import { PDF_THEMES, type PdfPageSize } from "./lib/pdfThemes";
 import { renderDocumentPdf } from "./lib/pdfExport";
 import { SaveDocxDialog } from "./SaveDocxDialog";
 import { DocumentToolbar } from "./Toolbar";
+import { formatError } from "@/lib/errors";
 
 type Props = {
   tab: DocumentTab;
@@ -126,7 +127,7 @@ async function exportDocumentPdf(editor: Editor, tab: DocumentTab, themeId: stri
     await hostFilesystem.writeFileBytes(target, bytes);
     toast.success(`Exported ${basename(target)}`);
   } catch (e) {
-    toast.error("PDF export failed", { description: e instanceof Error ? e.message : String(e) });
+    toast.error("PDF export failed", { description: formatError(e) });
   }
 }
 
@@ -293,7 +294,7 @@ export function DocumentEditor({ tab, visible, onDirtyChange, onRepoint, onEditR
       }
       markDirty(false);
     } catch (e) {
-      toast.error(`Could not save ${tab.title}`, { description: e instanceof Error ? e.message : String(e) });
+      toast.error(`Could not save ${tab.title}`, { description: formatError(e) });
     } finally {
       setSaving(false);
     }

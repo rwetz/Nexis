@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ERROR_CATALOGUE, describeError, errorCode } from "./errors";
+import { ERROR_CATALOGUE, describeError, errorCode, formatError } from "./errors";
 
 describe("Nexis error codes", () => {
   it("has a catalogue entry for every code the backend can emit", () => {
@@ -36,6 +36,23 @@ describe("Nexis error codes", () => {
 
   it("reads codes off Error objects too", () => {
     expect(errorCode(new Error("[NX-PTY001] cwd not accessible: /gone"))).toBe("NX-PTY001");
+  });
+
+  it("finds a code a wrapper put words in front of", () => {
+    const d = describeError(new Error("Cannot connect to API: [NX-NET004] error sending request"));
+    expect(d.code).toBe("NX-NET004");
+    expect(d.detail).toBe("Cannot connect to API: error sending request");
+  });
+
+  it("formats a coded error as title, hint, then detail with its code", () => {
+    expect(formatError("[NX-FS004] Already exists: C:/a")).toBe(
+      "Something with that name already exists. Pick a different name, or move the existing item out of the way first.\nAlready exists: C:/a (NX-FS004)",
+    );
+    // A code whose backend message carries the remedy gets no extra hint.
+    expect(formatError("[NX-GIT004] no upstream configured. Run git push -u")).toBe(
+      "This branch has no upstream.\nno upstream configured. Run git push -u (NX-GIT004)",
+    );
+    expect(formatError("plain failure")).toBe("plain failure");
   });
 
   it("passes uncoded errors through unchanged", () => {
