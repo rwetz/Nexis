@@ -4,6 +4,10 @@ All notable changes to Nexis. Format loosely follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Added
+
+- **36 gradient themes.** Settings → Themes has a new **Gradients** group, cut from three published gradient sets: Violet Daybreak, Peach Sunrise, Sakura Pond, Lagoon Morning, Sunflower Noon, Bamboo Light, Camellia Dusk, Orchid Twilight, Star River, Glacier Sky, Candy Bloom, Champagne Haze, Peach Sunset, Blue Hour, Apricot Dream, Solar Cream, Acid Lagoon, Midnight Bloom, Peacock, Electric Dream, Cherry Cola, Rose Gold, Steel Sky, Tropical Punch, Volcanic, Cotton Candy, Matcha Latte, Deep Ocean, Coral Reef, Lilac Haze, Desert Sand, Neon Citrus, Sea Glass, Watermelon, Mango Tango and Aurora Night. Colours were sampled from the source images and converted to OKLCH. A theme carries two hues, so each gradient's deep end becomes the surfaces and its signature colour the accent: Sakura Pond is pink over teal water, Watermelon is a melon-pink accent on rind green. Every one has a dark and a light variant and is generated on the same lightness ramp as the Nexis set (`GRADIENT_THEMES` in `scripts/generate-theme-palettes.py`), so they pass the same contrast floors for text, the accent and all 16 terminal colours; the generator refused two (Peacock and Neon Citrus) until their light-mode white sat at the floor. Three gradients were left out because on this ramp they would duplicate an existing theme (Grape Soda and a violet card both land on Ultraviolet; Sea Glass appeared twice). `themes.contrast.test.ts` now holds the gradient themes to every floor and fails if two themes share both surfaces and accent. Also synced six theme descriptions in the generator with the files (the em-dash removal in 1.33 edited the `.ts` but not the script, so a re-run would have reverted it).
+
 ## [1.33.0] - 2026-11-30
 
 ### Added

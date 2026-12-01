@@ -10,6 +10,7 @@ import type { Theme, ThemeMode } from "../types";
 import {
   getBuiltinTheme,
   listBuiltinThemes,
+  listGradientThemes,
   listNexisThemes,
   migrateThemeId,
   RETIRED,
@@ -69,13 +70,16 @@ function variantOf(theme: Theme, mode: ThemeMode) {
 
 describe("Nexis theme set — contrast ramp", () => {
   const nexis = listNexisThemes().filter((t) => t.id !== "nexis-default");
+  // The gradient themes are cut from the same ramp, so every floor and the
+  // spread check below hold them to exactly the same standard.
+  const ramped = [...nexis, ...listGradientThemes()];
 
   it("ships sixteen themes plus the default", () => {
     expect(listNexisThemes()).toHaveLength(17);
     expect(listNexisThemes()[0].id).toBe("nexis-default");
   });
 
-  it.each(nexis.flatMap((t) => MODES.map((m) => [t.id, m, t] as const)))(
+  it.each(ramped.flatMap((t) => MODES.map((m) => [t.id, m, t] as const)))(
     "%s/%s meets every ramp floor",
     (_id, mode, theme) => {
       const v = variantOf(theme, mode);
@@ -122,7 +126,7 @@ describe("Nexis theme set — contrast ramp", () => {
     // Every Nexis theme is cut from one ramp, so foreground-on-background
     // contrast should land in a tight band rather than drifting per theme.
     for (const mode of MODES) {
-      const ratios = nexis.map((t) => {
+      const ratios = ramped.map((t) => {
         const c = variantOf(t, mode)?.colors;
         return contrast(c?.foreground as string, c?.background as string);
       });
@@ -134,6 +138,25 @@ describe("Nexis theme set — contrast ramp", () => {
   it("gives every Nexis theme a distinct accent", () => {
     const accents = nexis.map((t) => variantOf(t, "dark")?.colors?.primary);
     expect(new Set(accents).size).toBe(accents.length);
+  });
+
+  it("makes every theme a distinct surface-and-accent pair", () => {
+    // Two gradients can clip to the same accent once it is pulled into
+    // gamut, which is fine while their surfaces differ. Identical surfaces
+    // *and* accent would be the same theme under two names, including a
+    // gradient that lands on a Nexis theme.
+    for (const mode of MODES) {
+      const pairs = ramped.map((t) => {
+        const c = variantOf(t, mode)?.colors;
+        return `${c?.background}|${c?.primary}`;
+      });
+      expect(new Set(pairs).size, mode).toBe(pairs.length);
+    }
+  });
+
+  it("ships every gradient theme with a unique name", () => {
+    const names = [...listNexisThemes(), ...listGradientThemes()].map((t) => t.name);
+    expect(new Set(names).size).toBe(names.length);
   });
 });
 
@@ -152,8 +175,8 @@ describe("theme registry", () => {
     }
   });
 
-  it("keeps each Nexis folder colour equal to that theme's primary", () => {
-    for (const t of listNexisThemes()) {
+  it("keeps each builtin folder colour equal to that theme's primary", () => {
+    for (const t of listBuiltinThemes()) {
       if (t.id === "nexis-default") continue;
       for (const mode of MODES) {
         expect(getFolderColor(t.id, mode), `${t.id}/${mode}`)
