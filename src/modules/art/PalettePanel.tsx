@@ -49,6 +49,7 @@ import {
 } from "./lib/paletteExport";
 import { exportFileName } from "./lib/raster";
 import { themePalette } from "./lib/themePalette";
+import { formatError } from "@/lib/errors";
 
 const STORAGE_KEY = "nexis:art:palette";
 
@@ -228,7 +229,7 @@ export function PalettePanel({ workspaceRoot }: Props) {
       await filesystem.writeFile(path, output);
       say(`Saved ${name}`);
     } catch (e) {
-      say(`Save failed: ${String(e)}`);
+      say(`Save failed: ${formatError(e)}`);
     }
   };
 

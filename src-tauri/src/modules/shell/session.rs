@@ -9,6 +9,7 @@
 // `clippy -- -D warnings` turns a new one into a build failure.
 #![warn(clippy::unwrap_used, clippy::expect_used)]
 
+use crate::modules::errors::{coded, ErrorCode};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::sync::Mutex;
@@ -84,7 +85,7 @@ impl ShellSession {
     ) -> Result<SessionRunOutput, String> {
         let trimmed = command.trim().to_string();
         if trimmed.is_empty() {
-            return Err("empty command".into());
+            return Err(coded(ErrorCode::ShellEmptyCommand, "empty command"));
         }
         if self.pristine.load(Ordering::Acquire) {
             if let Some(hint) = cwd_hint.filter(|s| !s.is_empty()) {
@@ -109,7 +110,9 @@ impl ShellSession {
                 timeout,
             ));
         });
-        let raw = rx.recv().map_err(|e| e.to_string())??;
+        let raw = rx
+            .recv()
+            .map_err(|e| coded(ErrorCode::ShellOther, e.to_string()))??;
         self.pristine.store(false, Ordering::Release);
 
         let (stdout_clean, cwd_after) = strip_cwd_sentinel(&raw.stdout, &cwd, &self.sentinel);

@@ -16,6 +16,7 @@
 // `clippy -- -D warnings` turns a new one into a build failure.
 #![warn(clippy::unwrap_used, clippy::expect_used)]
 
+use crate::modules::errors::{coded, ErrorCode};
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::PathBuf;
@@ -26,9 +27,15 @@ use std::time::{SystemTime, UNIX_EPOCH};
 const MAX_ENTRY_BYTES: usize = 8 * 1024;
 
 fn audit_path() -> Result<PathBuf, String> {
-    let data = dirs::data_dir().ok_or_else(|| "could not resolve data dir".to_string())?;
+    let data = dirs::data_dir()
+        .ok_or_else(|| coded(ErrorCode::DataOther, "could not resolve data dir"))?;
     let dir = data.join("nexis");
-    std::fs::create_dir_all(&dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+    std::fs::create_dir_all(&dir).map_err(|e| {
+        coded(
+            ErrorCode::DataOther,
+            format!("create {}: {e}", dir.display()),
+        )
+    })?;
     Ok(dir.join("ai-command-audit.log"))
 }
 
@@ -44,7 +51,8 @@ fn append_line(path: &PathBuf, entry: &serde_json::Value) -> Result<(), String> 
             obj.insert(k.clone(), v.clone());
         }
     }
-    let mut body = serde_json::to_string(&line).map_err(|e| e.to_string())?;
+    let mut body =
+        serde_json::to_string(&line).map_err(|e| coded(ErrorCode::DataOther, e.to_string()))?;
     if body.len() > MAX_ENTRY_BYTES {
         body.truncate(MAX_ENTRY_BYTES);
         body.push_str("…[truncated]");
@@ -54,9 +62,14 @@ fn append_line(path: &PathBuf, entry: &serde_json::Value) -> Result<(), String> 
         .create(true)
         .append(true)
         .open(path)
-        .map_err(|e| format!("open {}: {e}", path.display()))?;
+        .map_err(|e| {
+            coded(
+                ErrorCode::DataOther,
+                format!("open {}: {e}", path.display()),
+            )
+        })?;
     f.write_all(body.as_bytes())
-        .map_err(|e| format!("append audit: {e}"))
+        .map_err(|e| coded(ErrorCode::DataOther, format!("append audit: {e}")))
 }
 
 /// Append one audit entry. The frontend passes a JSON object (kind, command,

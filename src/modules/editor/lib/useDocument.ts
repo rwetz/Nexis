@@ -14,6 +14,7 @@ import {
   sweepEditorAutosavesOnce,
   writeEditorAutosave,
 } from "./autosave-bridge";
+import { formatError } from "@/lib/errors";
 
 export type DocumentState =
   | { status: "loading" }
@@ -111,7 +112,7 @@ export function useDocument({ path, onDirtyChange }: Options) {
         }
       })
       .catch((e) => {
-        if (!cancelled) setDoc({ status: "error", message: String(e) });
+        if (!cancelled) setDoc({ status: "error", message: formatError(e) });
       });
 
     return () => {

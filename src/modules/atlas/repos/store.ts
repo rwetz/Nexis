@@ -13,6 +13,7 @@ import {
 // Type-only: the store holds the canvas's current block but never imports the
 // renderer. `layout` depends on `./types`, not on this file, so there is no cycle.
 import type { Block } from "@/modules/atlas/map/layout";
+import { formatError } from "@/lib/errors";
 
 /** Which view is on screen. Both read the same scan. */
 export type Mode = "list" | "map";
@@ -167,7 +168,7 @@ export const useAtlasStore = create<AtlasState>((set, get) => ({
         }
       }
     } catch (e) {
-      const message = String(e);
+      const message = formatError(e);
       set({ scanError: message });
       toast.error("Scan failed", { description: message });
     } finally {
@@ -189,7 +190,7 @@ export const useAtlasStore = create<AtlasState>((set, get) => ({
     } catch (e) {
       // Not a toast: PR counts are an extra, and an error here would repeat
       // on every refresh for anyone without `gh`.
-      set({ prsUnavailable: String(e) });
+      set({ prsUnavailable: formatError(e) });
     }
   },
 
@@ -261,7 +262,7 @@ export const useAtlasStore = create<AtlasState>((set, get) => ({
       // Selection may have moved while we were fetching.
       if (get().selectedPath === selectedPath) set({ detail });
     } catch (e) {
-      toast.error("Could not load repo detail", { description: String(e) });
+      toast.error("Could not load repo detail", { description: formatError(e) });
       set({ detailOpen: false, detail: null });
     } finally {
       set({ detailLoading: false });
@@ -294,7 +295,7 @@ export const useAtlasStore = create<AtlasState>((set, get) => ({
       if (get().activeRepo !== path) return;
       set({ city, cityLoading: false, fitNonce: get().fitNonce + 1 });
     } catch (e) {
-      const message = String(e);
+      const message = formatError(e);
       if (get().activeRepo !== path) return;
       set({ cityError: message, cityLoading: false, city: null });
       toast.error("Could not read repo", { description: message });

@@ -41,6 +41,28 @@ import { COMPACT_CONTENT, COMPACT_ITEM } from "./lib/menuItemClass";
 import { useFileTree } from "./lib/useFileTree";
 import { useGlobalShortcuts } from "@/modules/shortcuts";
 import { basename } from "@/lib/path";
+import { describeError } from "@/lib/errors";
+
+/**
+ * The workspace root failed to list. Says what happened and what to do, then
+ * the path and OS text, then the `NX-…` code to search for, instead of the
+ * bare OS message ("The system cannot find the path specified.").
+ */
+function RootError({ message }: { message: string }) {
+  const e = describeError(message);
+  return (
+    <div role="alert" className="flex flex-col gap-1 px-3 py-2 text-caption">
+      <p className="font-medium text-destructive">{e.title}</p>
+      {e.hint && <p className="text-muted-foreground">{e.hint}</p>}
+      {e.code && (
+        <p className="break-all text-micro text-muted-foreground/80">
+          {e.detail}
+          <span className="ml-1 font-mono">{e.code}</span>
+        </p>
+      )}
+    </div>
+  );
+}
 
 export type FileExplorerHandle = {
   focus: () => void;
@@ -137,7 +159,7 @@ function buildRows(
             key: `error:${path}`,
             depth: depth + 1,
             tone: "error",
-            message: child.message,
+            message: describeError(child.message).title,
           });
         } else if (child?.status === "loaded") {
           walk(path, depth + 1);
@@ -806,11 +828,7 @@ export const FileExplorer = forwardRef<FileExplorerHandle, FileExplorerProps>(
                     Loading…
                   </div>
                 )}
-                {root?.status === "error" && (
-                  <div className="px-3 py-2 text-caption text-destructive">
-                    {root.message}
-                  </div>
-                )}
+                {root?.status === "error" && <RootError message={root.message} />}
                 {root?.status === "loaded" ? (
                   <div
                     style={{

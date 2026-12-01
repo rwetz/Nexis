@@ -5,6 +5,7 @@
 // ╚══════════════════════════════════════╝
 
 import { Channel } from "@tauri-apps/api/core";
+import { errorCode } from "@/lib/errors";
 import { defineCommand } from "@/platform/ipc";
 import { hostIpc } from "@/platform/tauri";
 import { currentWorkspaceEnv, ipcForEnvironment } from "@/platform/workspaces";
@@ -63,12 +64,26 @@ export async function openPty(
     await ipc.call(authorizeCwd, { path: cwd }).catch(() => {});
   }
 
-  // Raw bytes — no base64/JSON round-trip; messages arrive as ArrayBuffer.
-  const onData = new Channel<ArrayBuffer>();
-  const onExit = new Channel<number>();
-
   let released = false;
   const noop = () => {};
+  // Raw bytes — no base64/JSON round-trip; messages arrive as ArrayBuffer.
+  //
+  // Each pty_open attempt needs its OWN channel pair. When a command fails,
+  // Rust drops the deserialized `Channel`s, which sends `{ end: true }` to the
+  // webview and unregisters their callbacks. Reusing that pair for the retry
+  // below hands the new shell two dead callback ids: it spawns fine, but every
+  // byte it writes is discarded and the terminal stays black.
+  let onData!: Channel<ArrayBuffer>;
+  let onExit!: Channel<number>;
+  const freshChannels = () => {
+    onData = new Channel<ArrayBuffer>();
+    onExit = new Channel<number>();
+    onData.onmessage = (buf) => handlers.onData(new Uint8Array(buf));
+    onExit.onmessage = (code) => {
+      handlers.onExit?.(code);
+      releaseHandlers();
+    };
+  };
   const releaseHandlers = () => {
     if (released) return;
     released = true;
@@ -76,21 +91,18 @@ export async function openPty(
     onExit.onmessage = noop;
   };
 
-  onData.onmessage = (buf) => handlers.onData(new Uint8Array(buf));
-  onExit.onmessage = (code) => {
-    handlers.onExit?.(code);
-    releaseHandlers();
+  const spawnArgs = (spawnCwd: string | null) => {
+    freshChannels();
+    return {
+      cols,
+      rows,
+      cwd: spawnCwd,
+      extraEnv: extraEnv && Object.keys(extraEnv).length > 0 ? extraEnv : null,
+      shell: shell && shell.trim() ? shell.trim() : null,
+      onData,
+      onExit,
+    };
   };
-
-  const spawnArgs = (spawnCwd: string | null) => ({
-    cols,
-    rows,
-    cwd: spawnCwd,
-    extraEnv: extraEnv && Object.keys(extraEnv).length > 0 ? extraEnv : null,
-    shell: shell && shell.trim() ? shell.trim() : null,
-    onData,
-    onExit,
-  });
 
   let id: number;
   try {
@@ -100,10 +112,20 @@ export async function openPty(
     // saved, or the "//?/…" verbatim hybrid older builds stored — pitfall
     // #19) must not brick the tab permanently: retry once without it so the
     // shell starts in its default directory instead of never starting.
-    if (!cwd || !String(e).includes("cwd not accessible")) throw e;
+    const stale =
+      errorCode(e) === "NX-PTY001" || String(e).includes("cwd not accessible");
+    if (!cwd || !stale) throw e;
     console.warn(
       `[nexis] cwd ${cwd} is inaccessible, falling back to the default directory:`,
       e,
+    );
+    // Say so in the pane, before the shell's first byte: falling back silently
+    // left the user in an unexpected folder with no idea why.
+    handlers.onData(
+      new TextEncoder().encode(
+        `\x1b[33mnexis: ${cwd} no longer exists, starting in the default folder.\x1b[39m\r\n` +
+          `\x1b[2mIt may have been moved or deleted. Open a workspace to change it. [NX-PTY001]\x1b[22m\r\n`,
+      ),
     );
     id = await ipc.call(openCommand, spawnArgs(null));
   }

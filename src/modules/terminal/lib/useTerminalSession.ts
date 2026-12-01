@@ -5,6 +5,7 @@
 // ╚══════════════════════════════════════╝
 
 import { ensureMonoFontsLoaded } from "@/lib/fonts";
+import { describeError } from "@/lib/errors";
 import { usePreferencesStore } from "@/modules/settings/preferences";
 import type { SearchAddon } from "@xterm/addon-search";
 import { useCallback, useEffect, useMemo, useRef } from "react";
@@ -331,12 +332,15 @@ function deliverPtyBytes(leafId: number, bytes: Uint8Array): void {
  */
 function reportSpawnFailure(leafId: number, error: unknown): void {
   console.error("[nexis] openPty failed:", error);
-  const detail = String(error).replace(/\r?\n/g, "\r\n");
+  const e = describeError(error);
+  const crlf = (s: string) => s.replace(/\r?\n/g, "\r\n");
   deliverPtyBytes(
     leafId,
     new TextEncoder().encode(
       `\r\n\x1b[31mnexis: could not start a shell here\x1b[39m\r\n` +
-        `\x1b[2m${detail}\x1b[22m\r\n`,
+        (e.code ? `${crlf(e.title)}\r\n` : "") +
+        (e.hint ? `${crlf(e.hint)}\r\n` : "") +
+        `\x1b[2m${crlf(e.detail)}${e.code ? ` [${e.code}]` : ""}\x1b[22m\r\n`,
     ),
   );
 }

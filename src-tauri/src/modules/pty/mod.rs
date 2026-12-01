@@ -9,6 +9,7 @@ mod session;
 pub(crate) mod shell_init;
 mod watchdog;
 
+use crate::modules::errors::{coded, ErrorCode};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, RwLock};
@@ -72,7 +73,7 @@ pub async fn pty_open(
     .await
     .map_err(|e| {
         log::error!("pty_open join failed: {e}");
-        e.to_string()
+        coded(ErrorCode::PtyOther, e.to_string())
     })?
     .map_err(|e| {
         log::error!("pty_open failed: {e}");
@@ -98,7 +99,7 @@ pub fn pty_write(state: tauri::State<PtyState>, id: u32, data: String) -> Result
         .cloned()
         .ok_or_else(|| {
             log::warn!("pty_write: unknown id={id}");
-            "no session".to_string()
+            coded(ErrorCode::PtyOther, "no session")
         })?;
     // Enqueue to the session's writer thread instead of writing here. The
     // direct write could block the main thread: if the child stops reading
@@ -108,7 +109,7 @@ pub fn pty_write(state: tauri::State<PtyState>, id: u32, data: String) -> Result
     session.write_tx.send(data.into_bytes()).map_err(|_| {
         // Writer thread gone — child exited and the pipe closed (EPIPE-like).
         log::debug!("pty_write id={id}: writer thread closed");
-        "pty writer closed".to_string()
+        coded(ErrorCode::PtyOther, "pty writer closed")
     })
 }
 
@@ -127,7 +128,7 @@ pub fn pty_resize(
         .cloned()
         .ok_or_else(|| {
             log::warn!("pty_resize: unknown id={id}");
-            "no session".to_string()
+            coded(ErrorCode::PtyOther, "no session")
         })?;
     let result = session
         .master
@@ -141,7 +142,7 @@ pub fn pty_resize(
         })
         .map_err(|e| {
             log::warn!("pty_resize id={id} failed: {e}");
-            e.to_string()
+            coded(ErrorCode::PtyOther, e.to_string())
         });
     result
 }
@@ -158,7 +159,7 @@ pub fn pty_cwd(state: tauri::State<PtyState>, id: u32) -> Result<Option<String>,
         .unwrap_or_else(|e| e.into_inner())
         .get(&id)
         .cloned()
-        .ok_or_else(|| "no session".to_string())?;
+        .ok_or_else(|| coded(ErrorCode::PtyOther, "no session"))?;
     #[cfg(target_os = "linux")]
     {
         let Some(pid) = session.child_pid else {

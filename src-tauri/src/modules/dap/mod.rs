@@ -6,6 +6,7 @@
 
 pub mod session;
 
+use crate::modules::errors::{coded, ErrorCode};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, RwLock};
@@ -48,7 +49,7 @@ pub async fn dap_start(
         Ok::<DapSession, String>(s)
     })
     .await
-    .map_err(|e| e.to_string())??;
+    .map_err(|e| coded(ErrorCode::DapOther, e.to_string()))??;
 
     state
         .sessions
@@ -72,11 +73,11 @@ pub async fn dap_request(
         .unwrap()
         .get(&session_id)
         .cloned()
-        .ok_or_else(|| "no DAP session".to_string())?;
+        .ok_or_else(|| coded(ErrorCode::DapOther, "no DAP session"))?;
 
     tauri::async_runtime::spawn_blocking(move || session.request_blocking(command, arguments))
         .await
-        .map_err(|e| e.to_string())?
+        .map_err(|e| coded(ErrorCode::DapOther, e.to_string()))?
 }
 
 /// Disconnect and remove a debug session.

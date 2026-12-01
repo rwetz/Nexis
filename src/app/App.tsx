@@ -203,6 +203,7 @@ import { hostHomeDir } from "@/platform/paths";
 import { desktopWebviewWindow } from "@/platform/desktop";
 import type { SearchAddon } from "@xterm/addon-search";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { formatError } from "@/lib/errors";
 
 const MarkdownStackLazy = lazy(() =>
   import("@/modules/markdown").then((m) => ({ default: m.MarkdownStack })),
@@ -1386,7 +1387,7 @@ function MainApp() {
       }
       openCommitHistoryTab({ repoRoot: repo.repoRoot, branch: repo.branch });
     } catch (e) {
-      toast.error("Could not open the git graph", { description: String(e) });
+      toast.error("Could not open the git graph", { description: formatError(e) });
     }
   }, [
     openCommitHistoryTab,
@@ -1458,7 +1459,7 @@ function MainApp() {
       if (!tool) return;
       const withRoot = { ...(explorerRoot ? { root: explorerRoot } : {}), ...params };
       void openToolWindow(tool, withRoot).catch((e: unknown) => {
-        toast.error(`Could not open ${tool.label}`, { description: e instanceof Error ? e.message : String(e) });
+        toast.error(`Could not open ${tool.label}`, { description: formatError(e) });
       });
     },
     [explorerRoot],

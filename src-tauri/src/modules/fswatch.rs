@@ -36,6 +36,7 @@
 // `clippy -- -D warnings` turns a new one into a build failure.
 #![warn(clippy::unwrap_used, clippy::expect_used)]
 
+use crate::modules::errors::{coded, ErrorCode};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
@@ -173,7 +174,7 @@ pub async fn fs_watch_start(app: AppHandle, path: String) -> Result<bool, String
                     }
                 }
             })
-            .map_err(|e| format!("spawn fswatch thread: {e}"))?;
+            .map_err(|e| coded(ErrorCode::AppInternal, format!("spawn fswatch thread: {e}")))?;
 
         let mut guard = active().lock().unwrap_or_else(|e| e.into_inner());
         *guard = Some(ActiveWatch {

@@ -20,6 +20,7 @@
 //!   how long that can be.
 
 use crate::modules::atlas::health::valid_slug_part;
+use crate::modules::errors::{coded, ErrorCode};
 use crate::modules::proc::command as new_command;
 use serde::Serialize;
 use serde_json::Value;
@@ -138,7 +139,8 @@ pub fn open_prs(slugs: &[String], enabled: bool) -> PrReport {
 
 fn fetch_into_cache(missing: &[String]) -> Result<(), String> {
     let result = (|| {
-        let gh = find_gh().ok_or("gh is not installed")?;
+        let gh =
+            find_gh().ok_or_else(|| coded(ErrorCode::AtlasGhMissing, "gh is not installed"))?;
         let mut fetched = Vec::new();
         for chunk in missing.chunks(BATCH) {
             let body = run_gh(&gh, &build_query(chunk))?;
@@ -212,7 +214,7 @@ fn run_gh(gh: &PathBuf, query: &str) -> Result<Value, String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("could not run gh: {e}"))?;
+        .map_err(|e| coded(ErrorCode::AtlasOther, format!("could not run gh: {e}")))?;
 
     let drain = |pipe: Option<Box<dyn Read + Send>>| {
         std::thread::spawn(move || {
@@ -236,9 +238,9 @@ fn run_gh(gh: &PathBuf, query: &str) -> Result<Value, String> {
             Ok(None) => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err("gh timed out".into());
+                return Err(coded(ErrorCode::AtlasGhTimedOut, "gh timed out"));
             }
-            Err(e) => return Err(format!("gh: {e}")),
+            Err(e) => return Err(coded(ErrorCode::AtlasOther, format!("gh: {e}"))),
         }
     };
     let stdout = out.join().unwrap_or_default();
@@ -283,7 +285,7 @@ fn parse_response(body: &Value, slugs: &[String]) -> Result<HashMap<String, PrCo
     let data = body
         .get("data")
         .filter(|d| d.is_object())
-        .ok_or("unexpected response from gh")?;
+        .ok_or_else(|| coded(ErrorCode::AtlasOther, "unexpected response from gh"))?;
     let mut out = HashMap::new();
     for (i, slug) in slugs.iter().enumerate() {
         let Some(prs) = data

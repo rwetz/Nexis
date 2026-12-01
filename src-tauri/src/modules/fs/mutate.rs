@@ -9,6 +9,7 @@
 // `clippy -- -D warnings` turns a new one into a build failure.
 #![warn(clippy::unwrap_used, clippy::expect_used)]
 
+use crate::modules::errors::{coded, io_at, ErrorCode};
 use crate::modules::heavy;
 use crate::modules::workspace::{resolve_path, WorkspaceEnv};
 
@@ -19,11 +20,14 @@ pub async fn fs_create_file(path: String, workspace: Option<WorkspaceEnv>) -> Re
         let workspace = WorkspaceEnv::from_option(workspace);
         let p = resolve_path(&path, &workspace);
         if p.exists() {
-            return Err(format!("already exists: {}", p.display()));
+            return Err(coded(
+                ErrorCode::FsAlreadyExists,
+                format!("Already exists: {}", p.display()),
+            ));
         }
         std::fs::write(&p, "").map_err(|e| {
             log::debug!("fs_create_file({}) failed: {e}", p.display());
-            e.to_string()
+            io_at(&e, &p)
         })
     })
     .await
@@ -38,11 +42,14 @@ pub async fn fs_create_dir(path: String, workspace: Option<WorkspaceEnv>) -> Res
         let workspace = WorkspaceEnv::from_option(workspace);
         let p = resolve_path(&path, &workspace);
         if p.exists() {
-            return Err(format!("already exists: {}", p.display()));
+            return Err(coded(
+                ErrorCode::FsAlreadyExists,
+                format!("Already exists: {}", p.display()),
+            ));
         }
         std::fs::create_dir_all(&p).map_err(|e| {
             log::debug!("fs_create_dir({}) failed: {e}", p.display());
-            e.to_string()
+            io_at(&e, &p)
         })
     })
     .await
@@ -60,10 +67,16 @@ pub async fn fs_rename(
         let from_p = resolve_path(&from, &workspace);
         let to_p = resolve_path(&to, &workspace);
         if !from_p.exists() {
-            return Err(format!("not found: {}", from_p.display()));
+            return Err(coded(
+                ErrorCode::FsNotFound,
+                format!("Not found: {}", from_p.display()),
+            ));
         }
         if to_p.exists() {
-            return Err(format!("already exists: {}", to_p.display()));
+            return Err(coded(
+                ErrorCode::FsAlreadyExists,
+                format!("Already exists: {}", to_p.display()),
+            ));
         }
         rename_path(&workspace, &from, &to, &from_p, &to_p)
     })
@@ -79,7 +92,7 @@ fn rename_local(from_p: &std::path::Path, to_p: &std::path::Path) -> Result<(), 
             from_p.display(),
             to_p.display()
         );
-        e.to_string()
+        io_at(&e, from_p)
     })
 }
 
@@ -140,7 +153,7 @@ pub async fn fs_delete(path: String, workspace: Option<WorkspaceEnv>) -> Result<
         let p = resolve_path(&path, &workspace);
         let meta = std::fs::symlink_metadata(&p).map_err(|e| {
             log::debug!("fs_delete stat({}) failed: {e}", p.display());
-            e.to_string()
+            io_at(&e, &p)
         })?;
 
         let result = if meta.is_dir() {
@@ -151,7 +164,7 @@ pub async fn fs_delete(path: String, workspace: Option<WorkspaceEnv>) -> Result<
 
         result.map_err(|e| {
             log::warn!("fs_delete({}) failed: {e}", p.display());
-            e.to_string()
+            io_at(&e, &p)
         })
     })
     .await

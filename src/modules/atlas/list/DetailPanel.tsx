@@ -17,6 +17,7 @@ import {
 } from "@/modules/atlas/repos/types";
 import { toast } from "sonner";
 import { GitHubActivity } from "./GitHubActivity";
+import { formatError } from "@/lib/errors";
 
 export function DetailPanel() {
   const detailOpen = useAtlasStore((s) => s.detailOpen);
@@ -63,7 +64,7 @@ function DetailBody({
   const handleTerminal = () => host.openTerminal(summary.path);
   const handleFolder = () => {
     revealPath(summary.path).catch((e) =>
-      toast.error("Could not reveal folder", { description: String(e) }),
+      toast.error("Could not reveal folder", { description: formatError(e) }),
     );
   };
   // Was "Open in Nexis", which spawned a second copy of the app. Now it points

@@ -20,6 +20,21 @@ use reqwest::Method;
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
 
+use crate::modules::errors::{coded, ErrorCode};
+
+/// A send/receive failure, coded by what went wrong so the chat can say
+/// "could not reach the server" or "timed out" instead of reqwest's text.
+fn reqwest_err(e: &reqwest::Error) -> String {
+    let code = if e.is_timeout() {
+        ErrorCode::NetTimedOut
+    } else if e.is_connect() {
+        ErrorCode::NetConnectFailed
+    } else {
+        ErrorCode::NetOther
+    };
+    coded(code, e)
+}
+
 const HEADER_BLOCKLIST: &[&str] = &[
     "host",
     "content-length",
@@ -109,9 +124,12 @@ async fn resolve_and_classify(host: &str) -> Result<(IpKind, Vec<IpAddr>), Strin
     })
     .await
     .map_err(|e| e.to_string())?
-    .map_err(|e| format!("dns: {e}"))?;
+    .map_err(|e| coded(ErrorCode::NetDnsFailed, format!("dns: {host}: {e}")))?;
     if lookup.is_empty() {
-        return Err("dns: no addresses".into());
+        return Err(coded(
+            ErrorCode::NetDnsFailed,
+            format!("dns: {host}: no addresses"),
+        ));
     }
     let mut worst = IpKind::Public;
     for ip in &lookup {
@@ -130,19 +148,31 @@ async fn resolve_and_classify(host: &str) -> Result<(IpKind, Vec<IpAddr>), Strin
 use std::net::ToSocketAddrs;
 
 fn validate_url(url: &str, allow_private: bool) -> Result<reqwest::Url, String> {
-    let parsed = reqwest::Url::parse(url).map_err(|e| format!("invalid url: {e}"))?;
+    let parsed = reqwest::Url::parse(url)
+        .map_err(|e| coded(ErrorCode::NetInvalidUrl, format!("invalid url: {e}")))?;
     match parsed.scheme() {
         "http" | "https" => {}
-        s => return Err(format!("scheme not allowed: {s}")),
+        s => {
+            return Err(coded(
+                ErrorCode::NetInvalidUrl,
+                format!("scheme not allowed: {s}"),
+            ))
+        }
     }
     if parsed.username() != "" || parsed.password().is_some() {
-        return Err("userinfo in url is not allowed".into());
+        return Err(coded(
+            ErrorCode::NetInvalidUrl,
+            "userinfo in url is not allowed",
+        ));
     }
     let host = parsed
         .host_str()
         .ok_or_else(|| "missing host".to_string())?;
     if is_blocked_host_name(host) {
-        return Err(format!("host not allowed: {host}"));
+        return Err(coded(
+            ErrorCode::NetHostBlocked,
+            format!("host not allowed: {host}"),
+        ));
     }
     // The actual IP classification has to be async — caller does it.
     let _ = allow_private;
@@ -158,10 +188,18 @@ async fn classify_and_collect_safe_ips(
 ) -> Result<Vec<IpAddr>, String> {
     let (worst, ips) = resolve_and_classify(host).await?;
     match worst {
-        IpKind::BlockedMetadata => return Err(format!("host not allowed: {host}")),
+        IpKind::BlockedMetadata => {
+            return Err(coded(
+                ErrorCode::NetHostBlocked,
+                format!("host not allowed: {host}"),
+            ))
+        }
         IpKind::Loopback | IpKind::Private if !allow_private => {
-            return Err(format!(
-                "host {host} resolves to a private/loopback address; this endpoint requires explicit opt-in",
+            return Err(coded(
+                ErrorCode::NetPrivateAddress,
+                format!(
+                    "host {host} resolves to a private/loopback address; this endpoint requires explicit opt-in",
+                ),
             ));
         }
         _ => {}
@@ -175,7 +213,10 @@ async fn classify_and_collect_safe_ips(
         })
         .collect();
     if safe.is_empty() {
-        return Err(format!("host {host}: no safe IPs"));
+        return Err(coded(
+            ErrorCode::NetHostBlocked,
+            format!("host {host}: no safe IPs"),
+        ));
     }
     Ok(safe)
 }
@@ -224,7 +265,7 @@ pub async fn lm_ping(base_url: String) -> Result<u16, String> {
         .send()
         .await
         .map(|r| r.status().as_u16())
-        .map_err(|e| e.to_string())
+        .map_err(|e| reqwest_err(&e))
 }
 // AI HTTP proxy — bypasses webview CORS / Mixed-Content / PNA so local-network
 // model servers (LM Studio, Ollama, vLLM) work in the production bundle.
@@ -338,11 +379,11 @@ pub async fn ai_http_request(
     let client = build_safe_client(allow_private, &[(host, safe_ips)])?;
 
     let req = build_request(&client, &method, parsed, headers, body)?;
-    let resp = req.send().await.map_err(|e| e.to_string())?;
+    let resp = req.send().await.map_err(|e| reqwest_err(&e))?;
 
     let status = resp.status().as_u16();
     let headers = header_map_to_strings(resp.headers());
-    let body = resp.bytes().await.map_err(|e| e.to_string())?.to_vec();
+    let body = resp.bytes().await.map_err(|e| reqwest_err(&e))?.to_vec();
     Ok(HttpResponse {
         status,
         headers,
@@ -410,14 +451,19 @@ pub async fn http_send(
     let started = std::time::Instant::now();
     let resp = tokio::time::timeout(timeout, req.send())
         .await
-        .map_err(|_| format!("timed out after {} ms", timeout.as_millis()))?
-        .map_err(|e| e.to_string())?;
+        .map_err(|_| {
+            coded(
+                ErrorCode::NetTimedOut,
+                format!("timed out after {} ms", timeout.as_millis()),
+            )
+        })?
+        .map_err(|e| reqwest_err(&e))?;
 
     let status = resp.status();
     let status_text = status.canonical_reason().unwrap_or("").to_string();
     let final_url = resp.url().to_string();
     let headers = header_map_to_strings(resp.headers());
-    let body = resp.bytes().await.map_err(|e| e.to_string())?.to_vec();
+    let body = resp.bytes().await.map_err(|e| reqwest_err(&e))?.to_vec();
     let elapsed_ms = started.elapsed().as_millis() as u64;
 
     Ok(ClientHttpResponse {
@@ -485,10 +531,11 @@ pub async fn ai_http_stream(
     let resp = match req.send().await {
         Ok(r) => r,
         Err(e) => {
+            let message = reqwest_err(&e);
             let _ = on_event.send(AiStreamEvent::Error {
-                message: e.to_string(),
+                message: message.clone(),
             });
-            return Err(e.to_string());
+            return Err(message);
         }
     };
 
@@ -512,10 +559,11 @@ pub async fn ai_http_stream(
                 }
             }
             Err(e) => {
+                let message = reqwest_err(&e);
                 let _ = on_event.send(AiStreamEvent::Error {
-                    message: e.to_string(),
+                    message: message.clone(),
                 });
-                return Err(e.to_string());
+                return Err(message);
             }
         }
     }

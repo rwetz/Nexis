@@ -16,6 +16,7 @@
 // `clippy -- -D warnings` turns a new one into a build failure.
 #![warn(clippy::unwrap_used, clippy::expect_used)]
 
+use crate::modules::errors::{coded, ErrorCode};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -25,9 +26,15 @@ use std::path::{Path, PathBuf};
 const MAX_SNAPSHOT_BYTES: usize = 12 * 1024 * 1024;
 
 fn snapshots_dir() -> Result<PathBuf, String> {
-    let home = dirs::home_dir().ok_or_else(|| "could not resolve home dir".to_string())?;
+    let home = dirs::home_dir()
+        .ok_or_else(|| coded(ErrorCode::DataOther, "could not resolve home dir"))?;
     let dir = home.join(".cache").join("nexis").join("session-snapshots");
-    fs::create_dir_all(&dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+    fs::create_dir_all(&dir).map_err(|e| {
+        coded(
+            ErrorCode::DataOther,
+            format!("create {}: {e}", dir.display()),
+        )
+    })?;
     Ok(dir)
 }
 
@@ -41,7 +48,7 @@ fn validate_id(id: &str) -> Result<(), String> {
     if ok {
         Ok(())
     } else {
-        Err("invalid snapshot id".to_string())
+        Err(coded(ErrorCode::DataOther, "invalid snapshot id"))
     }
 }
 
@@ -52,11 +59,19 @@ fn snapshot_path(dir: &Path, id: &str) -> PathBuf {
 fn save_in(dir: &Path, id: &str, data: &str) -> Result<(), String> {
     validate_id(id)?;
     if data.len() > MAX_SNAPSHOT_BYTES {
-        return Err(format!("snapshot too large: {} bytes", data.len()));
+        return Err(coded(
+            ErrorCode::DataOther,
+            format!("snapshot too large: {} bytes", data.len()),
+        ));
     }
     let path = snapshot_path(dir, id);
     let tmp = dir.join(format!("{id}.snap.tmp"));
-    fs::write(&tmp, data).map_err(|e| format!("write {}: {e}", tmp.display()))?;
+    fs::write(&tmp, data).map_err(|e| {
+        coded(
+            ErrorCode::DataOther,
+            format!("write {}: {e}", tmp.display()),
+        )
+    })?;
     fs::rename(&tmp, &path).map_err(|e| {
         let _ = fs::remove_file(&tmp);
         format!("rename {}: {e}", path.display())
@@ -69,7 +84,10 @@ fn load_in(dir: &Path, id: &str) -> Result<Option<String>, String> {
         Ok(s) => Ok(Some(s)),
         // Missing file is the common "nothing to restore" case, not an error.
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(format!("read snapshot {id}: {e}")),
+        Err(e) => Err(coded(
+            ErrorCode::DataOther,
+            format!("read snapshot {id}: {e}"),
+        )),
     }
 }
 
@@ -78,7 +96,10 @@ fn delete_in(dir: &Path, id: &str) -> Result<(), String> {
     match fs::remove_file(snapshot_path(dir, id)) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(format!("delete snapshot {id}: {e}")),
+        Err(e) => Err(coded(
+            ErrorCode::DataOther,
+            format!("delete snapshot {id}: {e}"),
+        )),
     }
 }
 
@@ -87,7 +108,8 @@ fn delete_in(dir: &Path, id: &str) -> Result<(), String> {
 /// closed tabs — or all files, when the restore setting is off — never
 /// accumulate.
 fn gc_in(dir: &Path, keep: &[String]) -> Result<(), String> {
-    let entries = fs::read_dir(dir).map_err(|e| format!("read {}: {e}", dir.display()))?;
+    let entries = fs::read_dir(dir)
+        .map_err(|e| coded(ErrorCode::DataOther, format!("read {}: {e}", dir.display())))?;
     for entry in entries.flatten() {
         let path = entry.path();
         let name = entry.file_name();
