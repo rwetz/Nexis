@@ -16,6 +16,8 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
+use crate::modules::errors::{coded, ErrorCode};
+
 // Short TTL keeps the auth-check TOCTOU window tight while still coalescing the
 // burst of canonicalize calls within a single panel refresh (~100ms).
 const CANONICAL_TTL: Duration = Duration::from_secs(1);
@@ -93,16 +95,27 @@ pub fn authorize_spawn_cwd(
     let resolved = resolve_path(cwd, workspace);
     let canonical = std::fs::canonicalize(&resolved).map_err(|e| {
         // Name the path: "os error 3" alone once took a LevelDB excavation of
-        // the webview's localStorage to diagnose (pitfall #23).
-        format!("cwd not accessible: {} ({e})", resolved.display())
+        // the webview's localStorage to diagnose (pitfall #23). The phrase
+        // "cwd not accessible" is what openPty's stale-cwd fallback keys on
+        // (alongside the code), so keep it.
+        coded(
+            ErrorCode::PtyCwdMissing,
+            format!("cwd not accessible: {} ({e})", resolved.display()),
+        )
     })?;
     if !canonical.is_dir() {
-        return Err(format!("cwd is not a directory: {}", canonical.display()));
+        return Err(coded(
+            ErrorCode::PtyCwdNotADirectory,
+            format!("cwd is not a directory: {}", canonical.display()),
+        ));
     }
     if !registry.is_authorized(&canonical) {
-        return Err(format!(
-            "cwd is outside the authorized workspace: {}",
-            canonical.display()
+        return Err(coded(
+            ErrorCode::PtyCwdUnauthorized,
+            format!(
+                "cwd is outside the authorized workspace: {}",
+                canonical.display()
+            ),
         ));
     }
     Ok(Some(canonical))

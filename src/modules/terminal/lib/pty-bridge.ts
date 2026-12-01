@@ -5,6 +5,7 @@
 // ╚══════════════════════════════════════╝
 
 import { Channel } from "@tauri-apps/api/core";
+import { errorCode } from "@/lib/errors";
 import { defineCommand } from "@/platform/ipc";
 import { hostIpc } from "@/platform/tauri";
 import { currentWorkspaceEnv, ipcForEnvironment } from "@/platform/workspaces";
@@ -111,10 +112,20 @@ export async function openPty(
     // saved, or the "//?/…" verbatim hybrid older builds stored — pitfall
     // #19) must not brick the tab permanently: retry once without it so the
     // shell starts in its default directory instead of never starting.
-    if (!cwd || !String(e).includes("cwd not accessible")) throw e;
+    const stale =
+      errorCode(e) === "NX-PTY001" || String(e).includes("cwd not accessible");
+    if (!cwd || !stale) throw e;
     console.warn(
       `[nexis] cwd ${cwd} is inaccessible, falling back to the default directory:`,
       e,
+    );
+    // Say so in the pane, before the shell's first byte: falling back silently
+    // left the user in an unexpected folder with no idea why.
+    handlers.onData(
+      new TextEncoder().encode(
+        `\x1b[33mnexis: ${cwd} no longer exists, starting in the default folder.\x1b[39m\r\n` +
+          `\x1b[2mIt may have been moved or deleted. Open a workspace to change it. [NX-PTY001]\x1b[22m\r\n`,
+      ),
     );
     id = await ipc.call(openCommand, spawnArgs(null));
   }

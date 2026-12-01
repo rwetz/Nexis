@@ -253,11 +253,29 @@ describe("pty-bridge — pitfall 23: inaccessible cwd falls back instead of bric
     expect(opened).toHaveLength(2);
     expect(opened[1].onData).not.toBe(opened[0].onData);
     expect(opened[1].onExit).not.toBe(opened[0].onExit);
+    // The fallback announces itself in the pane before any shell output.
+    expect(new TextDecoder().decode(onData.mock.calls[0][0])).toContain(
+      "C:/gone no longer exists",
+    );
+    onData.mockClear();
     // The live channel routes to the caller's handler.
     (opened[1].onData as { onmessage: (b: ArrayBuffer) => void }).onmessage(
       new Uint8Array([104, 105]).buffer,
     );
     expect(onData).toHaveBeenCalledWith(new Uint8Array([104, 105]));
+  });
+
+  it("recognizes the stale cwd by its NX-PTY001 code alone", async () => {
+    let calls = 0;
+    invokeMock.mockImplementation(async (cmd: string, args?: { cwd?: string | null }) => {
+      if (cmd !== "pty_open") return null;
+      calls++;
+      if (args?.cwd) throw "[NX-PTY001] starting folder missing: /gone";
+      return 9;
+    });
+    const pty = await openPty(80, 24, { onData: vi.fn() }, "/gone");
+    expect(calls).toBe(2);
+    expect(pty.id).toBe(9);
   });
 
   it("does NOT retry when the failure is unrelated to the cwd", async () => {
