@@ -142,7 +142,7 @@ libc = "0.2"
 # and report the backend unavailable. Windows and Apple Silicon retain the
 # prebuilt CPU runtime. See docs/vault/decisions/bundling-onnx-runtime.md.
 [target.'cfg(not(any(target_os = "linux", all(target_os = "macos", target_arch = "x86_64"))))'.dependencies]
-ort = { version = "2.0.0-rc.12", default-features = false, features = [
+ort = { version = "2.0.0-rc.15", default-features = false, features = [
 	"std",
 	"ndarray",
 	"download-binaries",
