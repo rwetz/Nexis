@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { useDebugStore } from "./debugSession";
 import { useBreakpointStore } from "./breakpointStore";
 import type { DapStackFrame, DapScope, DapVariable } from "./dapProtocol";
+import { formatError } from "@/lib/errors";
 
 type PanelTab = "variables" | "callstack" | "console";
 
@@ -82,7 +83,7 @@ function LaunchForm() {
         breakpoints,
       );
     } catch (e) {
-      setError(String(e));
+      setError(formatError(e));
       setLaunching(false);
     }
   };

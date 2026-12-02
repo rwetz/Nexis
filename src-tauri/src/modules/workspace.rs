@@ -16,6 +16,8 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
+use crate::modules::errors::{coded, ErrorCode};
+
 // Short TTL keeps the auth-check TOCTOU window tight while still coalescing the
 // burst of canonicalize calls within a single panel refresh (~100ms).
 const CANONICAL_TTL: Duration = Duration::from_secs(1);
@@ -93,16 +95,27 @@ pub fn authorize_spawn_cwd(
     let resolved = resolve_path(cwd, workspace);
     let canonical = std::fs::canonicalize(&resolved).map_err(|e| {
         // Name the path: "os error 3" alone once took a LevelDB excavation of
-        // the webview's localStorage to diagnose (pitfall #23).
-        format!("cwd not accessible: {} ({e})", resolved.display())
+        // the webview's localStorage to diagnose (pitfall #23). The phrase
+        // "cwd not accessible" is what openPty's stale-cwd fallback keys on
+        // (alongside the code), so keep it.
+        coded(
+            ErrorCode::PtyCwdMissing,
+            format!("cwd not accessible: {} ({e})", resolved.display()),
+        )
     })?;
     if !canonical.is_dir() {
-        return Err(format!("cwd is not a directory: {}", canonical.display()));
+        return Err(coded(
+            ErrorCode::PtyCwdNotADirectory,
+            format!("cwd is not a directory: {}", canonical.display()),
+        ));
     }
     if !registry.is_authorized(&canonical) {
-        return Err(format!(
-            "cwd is outside the authorized workspace: {}",
-            canonical.display()
+        return Err(coded(
+            ErrorCode::PtyCwdUnauthorized,
+            format!(
+                "cwd is outside the authorized workspace: {}",
+                canonical.display()
+            ),
         ));
     }
     Ok(Some(canonical))
@@ -307,7 +320,10 @@ pub(crate) fn validate_wsl_distro_name(distro: &str) -> Result<(), String> {
     if is_safe_distro_name(distro) {
         Ok(())
     } else {
-        Err(format!("unsafe WSL distro name: {distro}"))
+        Err(coded(
+            ErrorCode::WslInvalidDistro,
+            format!("unsafe WSL distro name: {distro}"),
+        ))
     }
 }
 
@@ -397,10 +413,12 @@ fn looks_utf16le(bytes: &[u8]) -> bool {
 fn run_wsl(args: &[&str]) -> Result<String, String> {
     let mut cmd = crate::modules::proc::command("wsl.exe");
     cmd.args(args);
-    let out = cmd.output().map_err(|e| e.to_string())?;
+    let out = cmd
+        .output()
+        .map_err(|e| coded(ErrorCode::WslSpawnFailed, format!("wsl.exe: {e}")))?;
     if !out.status.success() {
         let stderr = decode_command_output(&out.stderr);
-        return Err(stderr.trim().to_string());
+        return Err(coded(ErrorCode::WslCommandFailed, stderr.trim()));
     }
     Ok(decode_command_output(&out.stdout))
 }
@@ -418,10 +436,15 @@ pub(crate) fn wsl_exec_capture(
         .arg("--exec")
         .arg(program)
         .args(args);
-    let out = cmd.output().map_err(|e| e.to_string())?;
+    let out = cmd
+        .output()
+        .map_err(|e| coded(ErrorCode::WslSpawnFailed, format!("wsl.exe: {e}")))?;
     if !out.status.success() {
         let stderr = decode_command_output(&out.stderr);
-        return Err(stderr.trim().to_string());
+        return Err(coded(
+            ErrorCode::WslCommandFailed,
+            format!("{program} in {distro}: {}", stderr.trim()),
+        ));
     }
     Ok(decode_command_output(&out.stdout))
 }
@@ -583,7 +606,10 @@ pub fn wsl_home_blocking(distro: String) -> Result<String, String> {
     #[cfg(not(windows))]
     {
         let _ = distro;
-        Err("WSL is only available on Windows".into())
+        Err(coded(
+            ErrorCode::WslUnavailable,
+            "WSL is only available on Windows",
+        ))
     }
     #[cfg(windows)]
     {

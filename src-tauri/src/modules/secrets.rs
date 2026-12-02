@@ -28,6 +28,7 @@
 // in non-test code; CI's `clippy -D warnings` enforces it.
 #![warn(clippy::unwrap_used, clippy::expect_used)]
 
+use crate::modules::errors::{coded, ErrorCode};
 use std::sync::Mutex;
 
 use tauri::AppHandle;
@@ -56,8 +57,11 @@ fn key(service: &str, account: &str) -> String {
 
 #[cfg(target_os = "linux")]
 fn store_path(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let dir = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|e| coded(ErrorCode::SecOther, e.to_string()))?;
+    fs::create_dir_all(&dir).map_err(|e| crate::modules::errors::io_at(&e, dir.as_ref()))?;
     Ok(dir.join("secrets.json"))
 }
 
@@ -67,8 +71,9 @@ fn read_store(app: &AppHandle) -> Result<HashMap<String, String>, String> {
     if !path.exists() {
         return Ok(HashMap::new());
     }
-    let bytes = fs::read(&path).map_err(|e| e.to_string())?;
-    serde_json::from_slice::<HashMap<String, String>>(&bytes).map_err(|e| e.to_string())
+    let bytes = fs::read(&path).map_err(|e| crate::modules::errors::io_at(&e, path.as_ref()))?;
+    serde_json::from_slice::<HashMap<String, String>>(&bytes)
+        .map_err(|e| coded(ErrorCode::SecOther, e.to_string()))
 }
 
 #[cfg(target_os = "linux")]
@@ -78,7 +83,7 @@ fn write_store(app: &AppHandle, map: &HashMap<String, String>) -> Result<(), Str
 
     let path = store_path(app)?;
     let tmp = path.with_extension("json.tmp");
-    let bytes = serde_json::to_vec(map).map_err(|e| e.to_string())?;
+    let bytes = serde_json::to_vec(map).map_err(|e| coded(ErrorCode::SecOther, e.to_string()))?;
 
     // 0600: only the owning user can read or write the secrets file.
     let mut f = fs::OpenOptions::new()
@@ -87,10 +92,12 @@ fn write_store(app: &AppHandle, map: &HashMap<String, String>) -> Result<(), Str
         .truncate(true)
         .mode(0o600)
         .open(&tmp)
-        .map_err(|e| e.to_string())?;
-    f.write_all(&bytes).map_err(|e| e.to_string())?;
-    f.sync_all().map_err(|e| e.to_string())?;
-    fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+        .map_err(|e| coded(ErrorCode::SecOther, e.to_string()))?;
+    f.write_all(&bytes)
+        .map_err(|e| coded(ErrorCode::SecOther, e.to_string()))?;
+    f.sync_all()
+        .map_err(|e| coded(ErrorCode::SecOther, e.to_string()))?;
+    fs::rename(&tmp, &path).map_err(|e| crate::modules::errors::io_at(&e, tmp.as_ref()))?;
     Ok(())
 }
 
@@ -99,21 +106,27 @@ fn with_store<F, R>(app: &AppHandle, state: &SecretsState, f: F) -> Result<R, St
 where
     F: FnOnce(&mut HashMap<String, String>) -> R,
 {
-    let mut guard = state.cache.lock().map_err(|e| e.to_string())?;
+    let mut guard = state
+        .cache
+        .lock()
+        .map_err(|e| coded(ErrorCode::SecOther, e.to_string()))?;
     if guard.is_none() {
         *guard = Some(read_store(app)?);
     }
     // `guard` was just set to `Some` above; fall back to an error instead of
     // a panic on the unreachable None branch (panic = "abort" in release).
     let Some(map) = guard.as_mut() else {
-        return Err("secrets cache unexpectedly empty".into());
+        return Err(coded(
+            ErrorCode::SecOther,
+            "secrets cache unexpectedly empty",
+        ));
     };
     Ok(f(map))
 }
 
 #[cfg(not(target_os = "linux"))]
 fn entry(service: &str, account: &str) -> Result<keyring::Entry, String> {
-    keyring::Entry::new(service, account).map_err(|e| e.to_string())
+    keyring::Entry::new(service, account).map_err(|e| coded(ErrorCode::SecKeychain, e.to_string()))
 }
 
 #[tauri::command]
@@ -136,7 +149,7 @@ pub async fn secrets_get(
         match e.get_password() {
             Ok(v) => Ok(Some(v)),
             Err(keyring::Error::NoEntry) => Ok(None),
-            Err(err) => Err(err.to_string()),
+            Err(err) => Err(coded(ErrorCode::SecKeychain, err.to_string())),
         }
     }
 }
@@ -156,7 +169,10 @@ pub async fn secrets_set(
             m.insert(key, password);
         })?;
         let snapshot = {
-            let guard = state.cache.lock().map_err(|e| e.to_string())?;
+            let guard = state
+                .cache
+                .lock()
+                .map_err(|e| coded(ErrorCode::SecOther, e.to_string()))?;
             guard.as_ref().cloned().unwrap_or_default()
         };
         write_store(&app, &snapshot)
@@ -165,7 +181,8 @@ pub async fn secrets_set(
     {
         let _ = (app, state);
         let e = entry(&service, &account)?;
-        e.set_password(&password).map_err(|e| e.to_string())
+        e.set_password(&password)
+            .map_err(|e| coded(ErrorCode::SecKeychain, e.to_string()))
     }
 }
 
@@ -183,7 +200,10 @@ pub async fn secrets_delete(
             m.remove(&key);
         })?;
         let snapshot = {
-            let guard = state.cache.lock().map_err(|e| e.to_string())?;
+            let guard = state
+                .cache
+                .lock()
+                .map_err(|e| coded(ErrorCode::SecOther, e.to_string()))?;
             guard.as_ref().cloned().unwrap_or_default()
         };
         write_store(&app, &snapshot)
@@ -194,7 +214,7 @@ pub async fn secrets_delete(
         let e = entry(&service, &account)?;
         match e.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(err) => Err(err.to_string()),
+            Err(err) => Err(coded(ErrorCode::SecKeychain, err.to_string())),
         }
     }
 }

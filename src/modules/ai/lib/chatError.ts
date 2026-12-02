@@ -6,6 +6,7 @@
 
 import { APICallError, RetryError } from "ai";
 import { redactSensitive } from "./redact";
+import { errorCode, formatError } from "@/lib/errors";
 
 const MAX_DETAIL = 600;
 
@@ -42,6 +43,10 @@ export function formatChatError(error: unknown): string {
   if (RetryError.isInstance(error) && error.lastError !== undefined) {
     return formatChatError(error.lastError);
   }
+  // A coded failure from Nexis's own proxy (NX-NET…: blocked address,
+  // unreachable server, timeout) already knows what went wrong and what to
+  // do, which beats the generic "check the base URL" guess below.
+  if (errorCode(error)) return redactSensitive(clip(formatError(error)));
   if (APICallError.isInstance(error)) {
     const parts: string[] = [];
     const status = error.statusCode;

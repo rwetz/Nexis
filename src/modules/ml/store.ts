@@ -86,6 +86,7 @@ import {
   type MlProject,
 } from "./lib/projects";
 import { isHeadlessSid } from "./lib/headless";
+import { formatError } from "@/lib/errors";
 
 export type EngineStatus = "idle" | "detecting" | "ready" | "missing";
 
@@ -544,7 +545,7 @@ export const useMlStore = create<MlStore>((set, get) => ({
         engineExe: null,
         engineVersion: null,
         engineKind: null,
-        engineError: String(err),
+        engineError: formatError(err),
         envInfo: null,
       });
     }
@@ -625,7 +626,7 @@ export const useMlStore = create<MlStore>((set, get) => ({
     } catch (err) {
       set((s) => ({
         downloadingEngine: false,
-        engineError: `Engine ${verb} failed: ${String(err)}`,
+        engineError: `Engine ${verb} failed: ${formatError(err)}`,
         logs: pushLog(s.logs, `engine ${verb} failed: ${String(err)}`),
       }));
     }
@@ -653,7 +654,7 @@ export const useMlStore = create<MlStore>((set, get) => ({
       }));
     } catch (err) {
       set((s) => ({
-        engineError: `Engine uninstall failed: ${String(err)}`,
+        engineError: `Engine uninstall failed: ${formatError(err)}`,
         logs: pushLog(s.logs, `engine uninstall failed: ${String(err)}`),
       }));
       return;
@@ -780,7 +781,7 @@ export const useMlStore = create<MlStore>((set, get) => ({
       if (code !== undefined) get()._applyExit({ sid, code });
     } catch (err) {
       set((s) => ({
-        createError: `Couldn't start the engine: ${String(err)}`,
+        createError: `Couldn't start the engine: ${formatError(err)}`,
         logs: pushLog(s.logs, `create failed: ${String(err)}`),
       }));
     }
@@ -964,7 +965,7 @@ export const useMlStore = create<MlStore>((set, get) => ({
     } catch (err) {
       set((s) => ({
         serve: s.serve
-          ? { ...s.serve, status: "error", error: String(err) }
+          ? { ...s.serve, status: "error", error: formatError(err) }
           : null,
       }));
     }
@@ -991,7 +992,7 @@ export const useMlStore = create<MlStore>((set, get) => ({
       await sendInfer(serve.sid, request);
     } catch (err) {
       set((s) => ({
-        serve: s.serve ? { ...s.serve, busy: false, error: String(err) } : null,
+        serve: s.serve ? { ...s.serve, busy: false, error: formatError(err) } : null,
       }));
     }
   },

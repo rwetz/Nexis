@@ -9,6 +9,7 @@
 // `clippy -- -D warnings` turns a new one into a build failure.
 #![warn(clippy::unwrap_used, clippy::expect_used)]
 
+use crate::modules::errors::{coded, ErrorCode};
 use std::io::Read;
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
@@ -113,11 +114,14 @@ pub fn spawn(
 ) -> Result<Arc<BackgroundProc>, String> {
     let trimmed = command.trim().to_string();
     if trimmed.is_empty() {
-        return Err("empty command".into());
+        return Err(coded(ErrorCode::ShellEmptyCommand, "empty command"));
     }
     if let Some(ref dir) = cwd {
         if !resolve_path(dir, &workspace).is_dir() {
-            return Err(format!("cwd is not a directory: {dir}"));
+            return Err(coded(
+                ErrorCode::ShellBadCwd,
+                format!("cwd is not a directory: {dir}"),
+            ));
         }
     }
 
@@ -129,17 +133,19 @@ pub fn spawn(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
-    let shared = Arc::new(SharedChild::spawn(&mut cmd).map_err(|e| e.to_string())?);
+    let shared = Arc::new(
+        SharedChild::spawn(&mut cmd).map_err(|e| coded(ErrorCode::ShellOther, e.to_string()))?,
+    );
     let kill_on_fail = || {
         let _ = shared.kill();
     };
     let stdout_pipe = shared.take_stdout().ok_or_else(|| {
         kill_on_fail();
-        "no stdout pipe".to_string()
+        coded(ErrorCode::ShellOther, "no stdout pipe")
     })?;
     let stderr_pipe = shared.take_stderr().ok_or_else(|| {
         kill_on_fail();
-        "no stderr pipe".to_string()
+        coded(ErrorCode::ShellOther, "no stderr pipe")
     })?;
     let child = shared;
 

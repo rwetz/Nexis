@@ -21,6 +21,7 @@ import { create } from "zustand";
 import { shareServer } from "@/capabilities/share/api";
 import { redactSensitive } from "@/modules/ai/lib/redact";
 import { onTerminalOutput } from "@/modules/terminal/lib/useTerminalSession";
+import { formatError } from "@/lib/errors";
 
 export type ShareServerStatus = "stopped" | "starting" | "running" | "error";
 
@@ -166,7 +167,7 @@ export async function startShare(opts: StartShareOptions): Promise<number | null
     if (opts.live && opts.target === "terminal") startLivePush();
     return port;
   } catch (e) {
-    useShareStore.setState({ status: "error", error: String(e) });
+    useShareStore.setState({ status: "error", error: formatError(e) });
     return null;
   }
 }

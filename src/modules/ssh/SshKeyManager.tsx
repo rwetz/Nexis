@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { IS_WINDOWS } from "@/lib/platform";
 import { hostProcesses } from "@/platform/processes";
 import { useCallback, useEffect, useState } from "react";
+import { formatError } from "@/lib/errors";
 
 type SshKey = {
   filename: string;   // e.g. id_ed25519.pub
@@ -122,7 +123,7 @@ export function SshKeyManager() {
         await refresh();
       }
     } catch (e) {
-      setGenError(String(e));
+      setGenError(formatError(e));
     } finally {
       setGenerating(false);
     }

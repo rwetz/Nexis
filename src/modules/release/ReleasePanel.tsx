@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 
 import { cn } from "@/lib/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { formatError } from "@/lib/errors";
 
 type BumpKind = "patch" | "minor" | "major";
 
@@ -127,7 +128,7 @@ export function ReleasePanel({ workspaceRoot }: Props) {
         setTagStatus("done");
         void refresh();
       } catch (err) {
-        setTagError(String(err));
+        setTagError(formatError(err));
         setTagStatus("error");
       }
     },

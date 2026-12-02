@@ -1,0 +1,100 @@
+// ╔══════════════════════════════════════╗
+// ║  Ryan Wetzstein                      ║
+// ║  Nexis                               ║
+// ║  2026                                ║
+// ╚══════════════════════════════════════╝
+
+import type { Theme } from "../types";
+
+export const apricotDream: Theme = {
+  id: "apricot-dream",
+  name: "Apricot Dream",
+  description: "Muted clay with a warm apricot accent.",
+  editorTheme: { dark: "atomone", light: "xcode-light" },
+  variants: {
+    dark: {
+      colors: {
+        background: "#16100f",
+        foreground: "#eee5e3",
+        card: "#1e1817",
+        cardForeground: "#eee5e3",
+        popover: "#1e1817",
+        popoverForeground: "#eee5e3",
+        primary: "#e79e6b",
+        primaryForeground: "#15100f",
+        secondary: "#2a2321",
+        secondaryForeground: "#eee5e3",
+        muted: "#2a2321",
+        mutedForeground: "#a79b99",
+        accent: "#312927",
+        accentForeground: "#eee5e3",
+        destructive: "#e8605b",
+        border: "rgba(238,229,227,0.10)",
+        input: "rgba(238,229,227,0.14)",
+        ring: "#e79e6b",
+        sidebar: "#100b0a",
+        sidebarForeground: "#eee5e3",
+        sidebarPrimary: "#e79e6b",
+        sidebarPrimaryForeground: "#15100f",
+        sidebarAccent: "#312927",
+        sidebarAccentForeground: "#eee5e3",
+        sidebarBorder: "rgba(238,229,227,0.10)",
+        sidebarRing: "#e79e6b",
+        radius: "0.5rem",
+      },
+      terminal: {
+        cursor: "#e79e6b",
+        cursorAccent: "#16100f",
+        selection: "rgba(231,158,107,0.26)",
+        ansi: [
+          "#2b2322", "#e57e70", "#64b66f", "#c39a2c",
+          "#69a1f0", "#c683d0", "#00b6ba", "#d7cdcb",
+          "#625857", "#ffab9e", "#7ede8a", "#edbd3d",
+          "#9fc7ff", "#f1a2fd", "#00dfe3", "#f9efed",
+        ],
+      },
+    },
+    light: {
+      colors: {
+        background: "#fcf7f6",
+        foreground: "#2d2321",
+        card: "#ffffff",
+        cardForeground: "#2d2321",
+        popover: "#ffffff",
+        popoverForeground: "#2d2321",
+        primary: "#985521",
+        primaryForeground: "#fffdfc",
+        secondary: "#f0e8e6",
+        secondaryForeground: "#2d2321",
+        muted: "#f0e8e6",
+        mutedForeground: "#706361",
+        accent: "#ede3e1",
+        accentForeground: "#2d2321",
+        destructive: "#b91c1e",
+        border: "rgba(45,35,33,0.14)",
+        input: "rgba(45,35,33,0.18)",
+        ring: "#985521",
+        sidebar: "#f5f0ef",
+        sidebarForeground: "#2d2321",
+        sidebarPrimary: "#985521",
+        sidebarPrimaryForeground: "#fffdfc",
+        sidebarAccent: "#ede3e1",
+        sidebarAccentForeground: "#2d2321",
+        sidebarBorder: "rgba(45,35,33,0.14)",
+        sidebarRing: "#985521",
+        radius: "0.5rem",
+      },
+      terminal: {
+        cursor: "#985521",
+        cursorAccent: "#fcf7f6",
+        selection: "rgba(152,85,33,0.20)",
+        ansi: [
+          "#342c2a", "#b45246", "#368844", "#916f00",
+          "#3e74bf", "#9758a1", "#008588", "#79706e",
+          "#6a615f", "#a23329", "#007327", "#775a00",
+          "#1c5db0", "#843c90", "#006d6f", "#312928",
+        ],
+      },
+    },
+  },
+};

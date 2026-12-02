@@ -13,6 +13,7 @@ use std::time::UNIX_EPOCH;
 
 use serde::Serialize;
 
+use crate::modules::errors::io_at;
 use crate::modules::workspace::{resolve_path, WorkspaceEnv};
 
 #[derive(Serialize)]
@@ -46,7 +47,7 @@ pub async fn fs_read_dir(
         let root = resolve_path(&path, &workspace);
         let read = std::fs::read_dir(&root).map_err(|e| {
             log::debug!("fs_read_dir({}) failed: {e}", root.display());
-            e.to_string()
+            io_at(&e, &root)
         })?;
 
         let mut entries: Vec<DirEntry> = read
@@ -124,7 +125,7 @@ pub async fn list_subdirs(
         let root = resolve_path(&path, &workspace);
         let read = std::fs::read_dir(&root).map_err(|e| {
             log::debug!("list_subdirs({}) read_dir failed: {e}", root.display());
-            e.to_string()
+            io_at(&e, &root)
         })?;
 
         let mut dirs: Vec<String> = read

@@ -51,6 +51,7 @@ import {
   startOfDay,
   type Trend,
 } from "./lib/analysis";
+import { formatError } from "@/lib/errors";
 
 type Props = { workspaceRoot: string | null };
 
@@ -256,7 +257,7 @@ function RecentTab({ root }: { root: string }) {
       setHits((hs) => hs.filter((h) => h.record.id !== record.id));
       toast.success("Forgot that command");
     } catch (e) {
-      toast.error("Could not forget that command", { description: String(e) });
+      toast.error("Could not forget that command", { description: formatError(e) });
     }
   };
 

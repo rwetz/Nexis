@@ -58,6 +58,7 @@ Exit path: `useTabs`'s `onCloseRequested` handler mints per-tab snapshot ids, fo
 - Blank terminal → follow the 5-step checklist in AGENTS.md pitfall #1
 - Blank terminal *after switching into WSL* → check for a `nexis: could not start a shell here` notice in the pane (a rejected `pty_open` now prints there); if the reason names an unusable cwd, suspect a probe misread, pitfall #21
 - `cwd not accessible (os error 3)` on spawn → poisoned/stale cwd, pitfall #23; the Rust log names the path, and WebView2's localStorage (`nexis.saved-tabs`, `nexis.recent-workspaces`) holds what the frontend kept
+- Log shows `cwd rejected` followed by `pty opened`, yet the pane stays black → the fallback's output is going to dead Tauri channels. A failed IPC call ends every `Channel` passed to it (Rust drops it, the webview unregisters the callback), so any retry of `pty_open` must build new channels (`freshChannels` in `pty-bridge.ts`)
 - Missing output on long commands → backpressure cap, pitfall #7 (intentional)
 - Stale shell profile in dev → delete the cached file; don't bypass `write_if_changed` (pitfall #6)
 

@@ -67,6 +67,7 @@ import { parseLumenWorkspaceHandoff } from "@/modules/theme/lumenWorkspace";
 import { deleteThemeFile, emitThemeEdit } from "@/modules/theme/themeFiles";
 import {
   getBuiltinTheme,
+  listGradientThemes,
   listNexisThemes,
 } from "@/modules/theme/themes";
 import { validateTheme } from "@/modules/theme/validateTheme";
@@ -231,6 +232,7 @@ const onEditTheme = (id: string) => {
 export function ThemesSection() {
   const { themeId, setThemeId, resolvedMode, customThemes, mode, setMode } = useTheme();
   const nexisThemes = listNexisThemes();
+  const gradientThemes = listGradientThemes();
 
   const [importError, setImportError] = useState<string | null>(null);
   const [workspaceStatus, setWorkspaceStatus] = useState<string | null>(null);
@@ -490,6 +492,14 @@ export function ThemesSection() {
             label="Nexis"
             hint="One contrast ramp across every hue."
             themes={nexisThemes}
+            themeId={themeId}
+            resolvedMode={resolvedMode}
+            onSelect={setThemeId}
+          />
+          <ThemeGroup
+            label="Gradients"
+            hint="A gradient's deep end on the surfaces, its brightest colour as the accent."
+            themes={gradientThemes}
             themeId={themeId}
             resolvedMode={resolvedMode}
             onSelect={setThemeId}

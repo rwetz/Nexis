@@ -16,6 +16,7 @@ import {
 import { usePreferencesStore } from "@/modules/settings/preferences";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SourceControlSummary } from "./useSourceControl";
+import { formatError } from "@/lib/errors";
 
 type PanelState = "closed" | "loading" | "no-repo" | "ready" | "error";
 type DiffMode = "+" | "-";
@@ -113,10 +114,11 @@ type SourceControlPanelState = {
 };
 
 function normalizeError(error: unknown): string {
-  if (typeof error === "string") return error;
+  // Coded backend errors (NX-GIT…) become title, hint and detail.
+  if (typeof error === "string") return formatError(error);
   if (error && typeof error === "object" && "message" in error) {
     const message = (error as { message?: unknown }).message;
-    if (typeof message === "string") return message;
+    if (typeof message === "string") return formatError(message);
   }
   return "Unknown source control error";
 }

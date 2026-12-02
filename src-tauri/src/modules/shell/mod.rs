@@ -8,6 +8,7 @@ pub mod background;
 pub mod ringbuffer;
 pub mod session;
 
+use crate::modules::errors::{coded, ErrorCode};
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::PathBuf;
@@ -55,7 +56,7 @@ pub async fn shell_run_command(
 ) -> Result<CommandOutput, String> {
     let trimmed = command.trim().to_string();
     if trimmed.is_empty() {
-        return Err("empty command".into());
+        return Err(coded(ErrorCode::ShellEmptyCommand, "empty command"));
     }
 
     let workspace = WorkspaceEnv::from_option(workspace);
@@ -79,7 +80,8 @@ pub async fn shell_run_command(
         let _ = tx.send(run_blocking(trimmed, cwd_path, workspace, dur));
     });
 
-    rx.recv().map_err(|e| e.to_string())?
+    rx.recv()
+        .map_err(|e| coded(ErrorCode::ShellOther, e.to_string()))?
 }
 
 pub(crate) fn run_blocking_inner(
@@ -107,15 +109,15 @@ fn run_blocking(
 
     let child = Arc::new(SharedChild::spawn(&mut cmd).map_err(|e| {
         log::warn!("shell_run_command spawn failed: {e}");
-        e.to_string()
+        coded(ErrorCode::ShellOther, e.to_string())
     })?);
     let mut stdout_pipe = child.take_stdout().ok_or_else(|| {
         let _ = child.kill();
-        "no stdout pipe".to_string()
+        coded(ErrorCode::ShellOther, "no stdout pipe")
     })?;
     let mut stderr_pipe = child.take_stderr().ok_or_else(|| {
         let _ = child.kill();
-        "no stderr pipe".to_string()
+        coded(ErrorCode::ShellOther, "no stderr pipe")
     })?;
 
     let stdout_handle = thread::spawn(move || drain(&mut stdout_pipe));
@@ -129,14 +131,17 @@ fn run_blocking(
 
     let (exit_code, timed_out) = match rx.recv_timeout(dur) {
         Ok(Ok(status)) => (status.code(), false),
-        Ok(Err(e)) => return Err(e.to_string()),
+        Ok(Err(e)) => return Err(coded(ErrorCode::ShellOther, e.to_string())),
         Err(mpsc::RecvTimeoutError::Timeout) => {
             let _ = child.kill();
             let _ = child.wait();
             (None, true)
         }
         Err(mpsc::RecvTimeoutError::Disconnected) => {
-            return Err("shell wait thread disconnected".into());
+            return Err(coded(
+                ErrorCode::ShellOther,
+                "shell wait thread disconnected",
+            ));
         }
     };
 
@@ -231,7 +236,7 @@ pub async fn shell_session_run(
         .unwrap_or_else(|e| e.into_inner())
         .get(&id)
         .cloned()
-        .ok_or_else(|| "no shell session".to_string())?;
+        .ok_or_else(|| coded(ErrorCode::ShellOther, "no shell session"))?;
     let effective_workspace = workspace
         .clone()
         .unwrap_or_else(|| session.workspace.clone());
@@ -245,7 +250,8 @@ pub async fn shell_session_run(
     thread::spawn(move || {
         let _ = tx.send(session.run(command, cwd, workspace, dur));
     });
-    rx.recv().map_err(|e| e.to_string())?
+    rx.recv()
+        .map_err(|e| coded(ErrorCode::ShellOther, e.to_string()))?
 }
 
 #[tauri::command]
@@ -294,7 +300,7 @@ pub fn shell_bg_logs(
         .unwrap_or_else(|e| e.into_inner())
         .get(&handle)
         .cloned()
-        .ok_or_else(|| "no background handle".to_string())?;
+        .ok_or_else(|| coded(ErrorCode::ShellOther, "no background handle"))?;
     Ok(proc.read_logs(since_offset.unwrap_or(0)))
 }
 

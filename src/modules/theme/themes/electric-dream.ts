@@ -1,0 +1,100 @@
+// ╔══════════════════════════════════════╗
+// ║  Ryan Wetzstein                      ║
+// ║  Nexis                               ║
+// ║  2026                                ║
+// ╚══════════════════════════════════════╝
+
+import type { Theme } from "../types";
+
+export const electricDream: Theme = {
+  id: "electric-dream",
+  name: "Electric Dream",
+  description: "Electric violet-blue with a cyan spark.",
+  editorTheme: { dark: "tokyo-night", light: "github-light" },
+  variants: {
+    dark: {
+      colors: {
+        background: "#0c111c",
+        foreground: "#dfe7f8",
+        card: "#141926",
+        cardForeground: "#dfe7f8",
+        popover: "#141926",
+        popoverForeground: "#dfe7f8",
+        primary: "#00cbc6",
+        primaryForeground: "#0d111b",
+        secondary: "#1e2432",
+        secondaryForeground: "#dfe7f8",
+        muted: "#1e2432",
+        mutedForeground: "#949fb6",
+        accent: "#232b3b",
+        accentForeground: "#dfe7f8",
+        destructive: "#e8605b",
+        border: "rgba(223,231,248,0.10)",
+        input: "rgba(223,231,248,0.14)",
+        ring: "#00cbc6",
+        sidebar: "#070c16",
+        sidebarForeground: "#dfe7f8",
+        sidebarPrimary: "#00cbc6",
+        sidebarPrimaryForeground: "#0d111b",
+        sidebarAccent: "#232b3b",
+        sidebarAccentForeground: "#dfe7f8",
+        sidebarBorder: "rgba(223,231,248,0.10)",
+        sidebarRing: "#00cbc6",
+        radius: "0.5rem",
+      },
+      terminal: {
+        cursor: "#00cbc6",
+        cursorAccent: "#0c111c",
+        selection: "rgba(0,203,198,0.26)",
+        ansi: [
+          "#1e2535", "#fc6b60", "#47bc52", "#c99700",
+          "#56a2ff", "#d076e4", "#00b7b7", "#c6d0e2",
+          "#525b6d", "#ffaba1", "#5ce568", "#f6ba00",
+          "#9cc7ff", "#eea4ff", "#00e0e0", "#ecf2ff",
+        ],
+      },
+    },
+    light: {
+      colors: {
+        background: "#f5f8ff",
+        foreground: "#1c263a",
+        card: "#ffffff",
+        cardForeground: "#1c263a",
+        popover: "#ffffff",
+        popoverForeground: "#1c263a",
+        primary: "#007976",
+        primaryForeground: "#fdfdff",
+        secondary: "#e3eaf9",
+        secondaryForeground: "#1c263a",
+        muted: "#e3eaf9",
+        mutedForeground: "#5b677e",
+        accent: "#dce5f9",
+        accentForeground: "#1c263a",
+        destructive: "#b91c1e",
+        border: "rgba(28,38,58,0.14)",
+        input: "rgba(28,38,58,0.18)",
+        ring: "#007976",
+        sidebar: "#ecf1fb",
+        sidebarForeground: "#1c263a",
+        sidebarPrimary: "#007976",
+        sidebarPrimaryForeground: "#fdfdff",
+        sidebarAccent: "#dce5f9",
+        sidebarAccentForeground: "#1c263a",
+        sidebarBorder: "rgba(28,38,58,0.14)",
+        sidebarRing: "#007976",
+        radius: "0.5rem",
+      },
+      terminal: {
+        cursor: "#007976",
+        cursorAccent: "#f5f8ff",
+        selection: "rgba(0,121,118,0.20)",
+        ansi: [
+          "#262e3e", "#c83a35", "#008d24", "#936e00",
+          "#0a72da", "#a148b4", "#008686", "#6a7283",
+          "#5a6376", "#b40011", "#00741c", "#795a00",
+          "#005db6", "#8e22a4", "#006d6d", "#242b3a",
+        ],
+      },
+    },
+  },
+};

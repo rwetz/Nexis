@@ -9,6 +9,7 @@
 // `clippy -- -D warnings` turns a new one into a build failure.
 #![warn(clippy::unwrap_used, clippy::expect_used)]
 
+use crate::modules::errors::{coded, ErrorCode};
 use ignore::WalkBuilder;
 use serde::Serialize;
 
@@ -74,7 +75,10 @@ pub async fn fs_search(
         let workspace = WorkspaceEnv::from_option(workspace);
         let root_path = resolve_path(&root, &workspace);
         if !root_path.is_dir() {
-            return Err(format!("not a directory: {root}"));
+            return Err(coded(
+                ErrorCode::SearchOther,
+                format!("not a directory: {root}"),
+            ));
         }
 
         let mut out: Vec<SearchHit> = Vec::with_capacity(cap.min(64));
@@ -177,7 +181,10 @@ pub async fn fs_list_files(
         let workspace = WorkspaceEnv::from_option(workspace);
         let root_path = resolve_path(&root, &workspace);
         if !root_path.is_dir() {
-            return Err(format!("not a directory: {root}"));
+            return Err(coded(
+                ErrorCode::SearchOther,
+                format!("not a directory: {root}"),
+            ));
         }
 
         let walker = WalkBuilder::new(&root_path)

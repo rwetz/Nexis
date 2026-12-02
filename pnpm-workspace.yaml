@@ -40,3 +40,8 @@ overrides:
   # content-encodings, via the @ai-sdk/* provider-utils. Only the 7.x line is
   # affected; the 6.x and 8.x copies are left alone.
   'undici@>=7.18.0 <7.30.1': '^7.30.1'
+  # GHSA-ghv9-86vm-4v8m (critical): cross-spawn >=7.0.0 <7.1.0 allows command
+  # injection on Windows when spawning batch files. Reached via
+  # @ai-sdk/react>@ai-sdk/mcp, which already allows ^7.0.6; lift the floor
+  # within 7.x rather than jumping to 8.
+  cross-spawn: '^7.1.0'

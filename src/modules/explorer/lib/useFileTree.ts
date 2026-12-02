@@ -13,6 +13,7 @@ import { usePreferencesStore } from "@/modules/settings/preferences";
 import { basename } from "./dnd";
 
 import type { DirEntry } from "@/domain/native-types";
+import { formatError } from "@/lib/errors";
 export type { DirEntry } from "@/domain/native-types";
 
 type ChildrenState =
@@ -253,7 +254,7 @@ export function useFileTree(rootPath: string | null, options?: Options) {
         options?.onPathRenamed?.(renaming, to);
         await fetchChildren(parent);
       } catch (e) {
-        toast.error("Rename failed", { description: String(e) });
+        toast.error("Rename failed", { description: formatError(e) });
       } finally {
         setRenaming(null);
       }
@@ -284,7 +285,7 @@ export function useFileTree(rootPath: string | null, options?: Options) {
           fetchChildren(targetDir),
         ]);
       } catch (e) {
-        toast.error("Move failed", { description: String(e) });
+        toast.error("Move failed", { description: formatError(e) });
       }
     },
     [fetchChildren, options],
@@ -297,7 +298,7 @@ export function useFileTree(rootPath: string | null, options?: Options) {
         options?.onPathDeleted?.(path);
         await fetchChildren(dirname(path));
       } catch (e) {
-        toast.error("Delete failed", { description: String(e) });
+        toast.error("Delete failed", { description: formatError(e) });
       }
     },
     [fetchChildren, options],

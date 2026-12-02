@@ -43,6 +43,7 @@ import {
   svgToPngBlob,
   svgToPngBytes,
 } from "./lib/raster";
+import { formatError } from "@/lib/errors";
 
 /** Text formats plus the one that is a render. */
 type OutputFormat = ExportFormat | "png";
@@ -148,7 +149,7 @@ export function ExportBar({ source, valid, workspaceRoot }: Props) {
       }
       say("ok", `Saved ${name}`);
     } catch (e) {
-      say("error", `Save failed: ${String(e)}`);
+      say("error", `Save failed: ${formatError(e)}`);
     } finally {
       setBusy(false);
     }
