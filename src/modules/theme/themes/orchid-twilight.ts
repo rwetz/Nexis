@@ -1,0 +1,100 @@
+// ╔══════════════════════════════════════╗
+// ║  Ryan Wetzstein                      ║
+// ║  Nexis                               ║
+// ║  2026                                ║
+// ╚══════════════════════════════════════╝
+
+import type { Theme } from "../types";
+
+export const orchidTwilight: Theme = {
+  id: "orchid-twilight",
+  name: "Orchid Twilight",
+  description: "Orchid purple fading into rose.",
+  editorTheme: { dark: "aura", light: "xcode-light" },
+  variants: {
+    dark: {
+      colors: {
+        background: "#150e19",
+        foreground: "#ede3f3",
+        card: "#1d1622",
+        cardForeground: "#ede3f3",
+        popover: "#1d1622",
+        popoverForeground: "#ede3f3",
+        primary: "#ff85a4",
+        primaryForeground: "#150f18",
+        secondary: "#29212e",
+        secondaryForeground: "#ede3f3",
+        muted: "#29212e",
+        mutedForeground: "#a698af",
+        accent: "#302636",
+        accentForeground: "#ede3f3",
+        destructive: "#e8605b",
+        border: "rgba(237,227,243,0.10)",
+        input: "rgba(237,227,243,0.14)",
+        ring: "#ff85a4",
+        sidebar: "#100914",
+        sidebarForeground: "#ede3f3",
+        sidebarPrimary: "#ff85a4",
+        sidebarPrimaryForeground: "#150f18",
+        sidebarAccent: "#302636",
+        sidebarAccentForeground: "#ede3f3",
+        sidebarBorder: "rgba(237,227,243,0.10)",
+        sidebarRing: "#ff85a4",
+        radius: "0.5rem",
+      },
+      terminal: {
+        cursor: "#ff85a4",
+        cursorAccent: "#150e19",
+        selection: "rgba(255,133,164,0.26)",
+        ansi: [
+          "#2a2131", "#fc6d53", "#2bbe5f", "#c39b00",
+          "#649fff", "#d673dd", "#00b6bd", "#d6cadd",
+          "#615668", "#ffac9b", "#3ee778", "#eebe00",
+          "#a2c5ff", "#fa9cff", "#00dfe8", "#f8edff",
+        ],
+      },
+    },
+    light: {
+      colors: {
+        background: "#fbf6fe",
+        foreground: "#2c2034",
+        card: "#ffffff",
+        cardForeground: "#2c2034",
+        popover: "#ffffff",
+        popoverForeground: "#2c2034",
+        primary: "#b32f5c",
+        primaryForeground: "#fefdff",
+        secondary: "#efe6f5",
+        secondaryForeground: "#2c2034",
+        muted: "#efe6f5",
+        mutedForeground: "#6e6078",
+        accent: "#ece0f3",
+        accentForeground: "#2c2034",
+        destructive: "#b91c1e",
+        border: "rgba(44,32,52,0.14)",
+        input: "rgba(44,32,52,0.18)",
+        ring: "#b32f5c",
+        sidebar: "#f4eff8",
+        sidebarForeground: "#2c2034",
+        sidebarPrimary: "#b32f5c",
+        sidebarPrimaryForeground: "#fefdff",
+        sidebarAccent: "#ece0f3",
+        sidebarAccentForeground: "#2c2034",
+        sidebarBorder: "rgba(44,32,52,0.14)",
+        sidebarRing: "#b32f5c",
+        radius: "0.5rem",
+      },
+      terminal: {
+        cursor: "#b32f5c",
+        cursorAccent: "#fbf6fe",
+        selection: "rgba(179,47,92,0.20)",
+        ansi: [
+          "#33293a", "#c83c25", "#008c3f", "#8f7000",
+          "#2d6fdc", "#a646ad", "#00858a", "#786e7e",
+          "#695e71", "#af1c00", "#007332", "#755c00",
+          "#0054cc", "#941d9d", "#006d71", "#302736",
+        ],
+      },
+    },
+  },
+};

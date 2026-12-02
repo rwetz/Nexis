@@ -1,0 +1,100 @@
+// ╔══════════════════════════════════════╗
+// ║  Ryan Wetzstein                      ║
+// ║  Nexis                               ║
+// ║  2026                                ║
+// ╚══════════════════════════════════════╝
+
+import type { Theme } from "../types";
+
+export const bambooLight: Theme = {
+  id: "bamboo-light",
+  name: "Bamboo Light",
+  description: "Deep bamboo green lit with young yellow-green.",
+  editorTheme: { dark: "atomone", light: "github-light" },
+  variants: {
+    dark: {
+      colors: {
+        background: "#0a140f",
+        foreground: "#ddebe3",
+        card: "#111c16",
+        cardForeground: "#ddebe3",
+        popover: "#111c16",
+        popoverForeground: "#ddebe3",
+        primary: "#a5be43",
+        primaryForeground: "#0b140f",
+        secondary: "#1b2821",
+        secondaryForeground: "#ddebe3",
+        muted: "#1b2821",
+        mutedForeground: "#90a498",
+        accent: "#202f26",
+        accentForeground: "#ddebe3",
+        destructive: "#e8605b",
+        border: "rgba(221,235,227,0.10)",
+        input: "rgba(221,235,227,0.14)",
+        ring: "#a5be43",
+        sidebar: "#050f09",
+        sidebarForeground: "#ddebe3",
+        sidebarPrimary: "#a5be43",
+        sidebarPrimaryForeground: "#0b140f",
+        sidebarAccent: "#202f26",
+        sidebarAccentForeground: "#ddebe3",
+        sidebarBorder: "rgba(221,235,227,0.10)",
+        sidebarRing: "#a5be43",
+        radius: "0.5rem",
+      },
+      terminal: {
+        cursor: "#a5be43",
+        cursorAccent: "#0a140f",
+        selection: "rgba(165,190,67,0.26)",
+        ansi: [
+          "#1a2921", "#ef7671", "#64b75c", "#cd9500",
+          "#52a4fa", "#c580dd", "#00b7b3", "#c4d4ca",
+          "#4f5f56", "#ffaaa4", "#7edf74", "#fab700",
+          "#98c8ff", "#e8a7ff", "#00e0db", "#e6f7ed",
+        ],
+      },
+    },
+    light: {
+      colors: {
+        background: "#f3fbf6",
+        foreground: "#172b21",
+        card: "#ffffff",
+        cardForeground: "#172b21",
+        popover: "#ffffff",
+        popoverForeground: "#172b21",
+        primary: "#607200",
+        primaryForeground: "#fafffc",
+        secondary: "#e0eee6",
+        secondaryForeground: "#172b21",
+        muted: "#e0eee6",
+        mutedForeground: "#576d60",
+        accent: "#d9eae0",
+        accentForeground: "#172b21",
+        destructive: "#b91c1e",
+        border: "rgba(23,43,33,0.14)",
+        input: "rgba(23,43,33,0.18)",
+        ring: "#607200",
+        sidebar: "#ebf4ee",
+        sidebarForeground: "#172b21",
+        sidebarPrimary: "#607200",
+        sidebarPrimaryForeground: "#fafffc",
+        sidebarAccent: "#d9eae0",
+        sidebarAccentForeground: "#172b21",
+        sidebarBorder: "rgba(23,43,33,0.14)",
+        sidebarRing: "#607200",
+        radius: "0.5rem",
+      },
+      terminal: {
+        cursor: "#607200",
+        cursorAccent: "#f3fbf6",
+        selection: "rgba(96,114,0,0.20)",
+        ansi: [
+          "#233229", "#bc4947", "#36892f", "#966c00",
+          "#2076c9", "#9754ae", "#008683", "#67766e",
+          "#57685e", "#ab232a", "#097400", "#7b5800",
+          "#0060ad", "#84369d", "#006e6b", "#222f27",
+        ],
+      },
+    },
+  },
+};

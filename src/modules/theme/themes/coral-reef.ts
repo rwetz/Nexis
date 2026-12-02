@@ -1,0 +1,100 @@
+// ╔══════════════════════════════════════╗
+// ║  Ryan Wetzstein                      ║
+// ║  Nexis                               ║
+// ║  2026                                ║
+// ╚══════════════════════════════════════╝
+
+import type { Theme } from "../types";
+
+export const coralReef: Theme = {
+  id: "coral-reef",
+  name: "Coral Reef",
+  description: "Deep rose reef under living coral.",
+  editorTheme: { dark: "aura", light: "xcode-light" },
+  variants: {
+    dark: {
+      colors: {
+        background: "#180e12",
+        foreground: "#f2e3e8",
+        card: "#21161a",
+        cardForeground: "#f2e3e8",
+        popover: "#21161a",
+        popoverForeground: "#f2e3e8",
+        primary: "#ff8b79",
+        primaryForeground: "#170f12",
+        secondary: "#2d2025",
+        secondaryForeground: "#f2e3e8",
+        muted: "#2d2025",
+        mutedForeground: "#ad989f",
+        accent: "#35262b",
+        accentForeground: "#f2e3e8",
+        destructive: "#e8605b",
+        border: "rgba(242,227,232,0.10)",
+        input: "rgba(242,227,232,0.14)",
+        ring: "#ff8b79",
+        sidebar: "#12090d",
+        sidebarForeground: "#f2e3e8",
+        sidebarPrimary: "#ff8b79",
+        sidebarPrimaryForeground: "#170f12",
+        sidebarAccent: "#35262b",
+        sidebarAccentForeground: "#f2e3e8",
+        sidebarBorder: "rgba(242,227,232,0.10)",
+        sidebarRing: "#ff8b79",
+        radius: "0.5rem",
+      },
+      terminal: {
+        cursor: "#ff8b79",
+        cursorAccent: "#180e12",
+        selection: "rgba(255,139,121,0.26)",
+        ansi: [
+          "#2f2026", "#f7705d", "#43bc5f", "#c59900",
+          "#5fa0ff", "#d177dc", "#00b6bb", "#dbcad0",
+          "#66555b", "#ffab9d", "#57e577", "#f1bc00",
+          "#a0c6ff", "#f59fff", "#00dfe5", "#feecf2",
+        ],
+      },
+    },
+    light: {
+      colors: {
+        background: "#fef6f9",
+        foreground: "#322027",
+        card: "#ffffff",
+        cardForeground: "#322027",
+        popover: "#ffffff",
+        popoverForeground: "#322027",
+        primary: "#b63325",
+        primaryForeground: "#fffdfd",
+        secondary: "#f4e6ea",
+        secondaryForeground: "#322027",
+        muted: "#f4e6ea",
+        mutedForeground: "#756067",
+        accent: "#f2e0e6",
+        accentForeground: "#322027",
+        destructive: "#b91c1e",
+        border: "rgba(50,32,39,0.14)",
+        input: "rgba(50,32,39,0.18)",
+        ring: "#b63325",
+        sidebar: "#f7eef1",
+        sidebarForeground: "#322027",
+        sidebarPrimary: "#b63325",
+        sidebarPrimaryForeground: "#fffdfd",
+        sidebarAccent: "#f2e0e6",
+        sidebarAccentForeground: "#322027",
+        sidebarBorder: "rgba(50,32,39,0.14)",
+        sidebarRing: "#b63325",
+        radius: "0.5rem",
+      },
+      terminal: {
+        cursor: "#b63325",
+        cursorAccent: "#fef6f9",
+        selection: "rgba(182,51,37,0.20)",
+        ansi: [
+          "#38292e", "#c44132", "#008d36", "#906f00",
+          "#2a71d6", "#a24aad", "#008589", "#7d6d73",
+          "#6f5e64", "#b30d01", "#00732b", "#765b00",
+          "#0059c2", "#8f279c", "#006d70", "#34272c",
+        ],
+      },
+    },
+  },
+};

@@ -1,0 +1,100 @@
+// ╔══════════════════════════════════════╗
+// ║  Ryan Wetzstein                      ║
+// ║  Nexis                               ║
+// ║  2026                                ║
+// ╚══════════════════════════════════════╝
+
+import type { Theme } from "../types";
+
+export const neonCitrus: Theme = {
+  id: "neon-citrus",
+  name: "Neon Citrus",
+  description: "Deep teal under a neon-lime accent.",
+  editorTheme: { dark: "atomone", light: "github-light" },
+  variants: {
+    dark: {
+      colors: {
+        background: "#071414",
+        foreground: "#d9ebeb",
+        card: "#0d1d1c",
+        cardForeground: "#d9ebeb",
+        popover: "#0d1d1c",
+        popoverForeground: "#d9ebeb",
+        primary: "#afbd00",
+        primaryForeground: "#091414",
+        secondary: "#172828",
+        secondaryForeground: "#d9ebeb",
+        muted: "#172828",
+        mutedForeground: "#8aa4a4",
+        accent: "#1b2f2f",
+        accentForeground: "#d9ebeb",
+        destructive: "#e8605b",
+        border: "rgba(217,235,235,0.10)",
+        input: "rgba(217,235,235,0.14)",
+        ring: "#afbd00",
+        sidebar: "#030f0f",
+        sidebarForeground: "#d9ebeb",
+        sidebarPrimary: "#afbd00",
+        sidebarPrimaryForeground: "#091414",
+        sidebarAccent: "#1b2f2f",
+        sidebarAccentForeground: "#d9ebeb",
+        sidebarBorder: "rgba(217,235,235,0.10)",
+        sidebarRing: "#afbd00",
+        radius: "0.5rem",
+      },
+      terminal: {
+        cursor: "#afbd00",
+        cursorAccent: "#071414",
+        selection: "rgba(175,189,0,0.26)",
+        ansi: [
+          "#162929", "#fc6a67", "#53bb4a", "#cd9500",
+          "#4ca3ff", "#cc77e9", "#00b7b3", "#bfd4d4",
+          "#4a605f", "#ffaaa4", "#6ae45f", "#fab700",
+          "#98c8ff", "#e8a7ff", "#00e0db", "#e2f7f6",
+        ],
+      },
+    },
+    light: {
+      colors: {
+        background: "#f2fbfa",
+        foreground: "#112b2b",
+        card: "#ffffff",
+        cardForeground: "#112b2b",
+        popover: "#ffffff",
+        popoverForeground: "#112b2b",
+        primary: "#677000",
+        primaryForeground: "#f8ffff",
+        secondary: "#ddeeed",
+        secondaryForeground: "#112b2b",
+        muted: "#ddeeed",
+        mutedForeground: "#516d6c",
+        accent: "#d5eaea",
+        accentForeground: "#112b2b",
+        destructive: "#b91c1e",
+        border: "rgba(17,43,43,0.14)",
+        input: "rgba(17,43,43,0.18)",
+        ring: "#677000",
+        sidebar: "#e9f4f3",
+        sidebarForeground: "#112b2b",
+        sidebarPrimary: "#677000",
+        sidebarPrimaryForeground: "#f8ffff",
+        sidebarAccent: "#d5eaea",
+        sidebarAccentForeground: "#112b2b",
+        sidebarBorder: "rgba(17,43,43,0.14)",
+        sidebarRing: "#677000",
+        radius: "0.5rem",
+      },
+      terminal: {
+        cursor: "#677000",
+        cursorAccent: "#f2fbfa",
+        selection: "rgba(103,112,0,0.20)",
+        ansi: [
+          "#1e3232", "#c8393c", "#1c8d12", "#966c00",
+          "#0075d2", "#9d4ab9", "#008683", "#647676",
+          "#536868", "#b4001f", "#097400", "#7b5800",
+          "#0060ad", "#8b24a9", "#006e6b", "#1e2f2f",
+        ],
+      },
+    },
+  },
+};

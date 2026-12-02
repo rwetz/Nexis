@@ -113,17 +113,17 @@ ANSI_LIGHT = {"norm": 0.560, "bright": 0.485, "black": 0.300,
 THEMES = [
     # id, name, description, baseHue, baseCmul, accentHue, accentC,
     # ansiShift, ansiC, editor
-    ("aurelian", "Aurelian", "Warm gold over deep umber — low glare, long sessions.",
+    ("aurelian", "Aurelian", "Warm gold over deep umber: low glare, long sessions.",
      70.0, 1.0, 78.0, 0.150, -4.0, 0.140, ("atomone", "xcode-light")),
     ("cinder", "Cinder", "Near-neutral graphite with one restrained steel accent.",
      250.0, 0.30, 244.0, 0.070, 0.0, 0.110, ("github-dark", "github-light")),
-    ("halcyon", "Halcyon", "Indigo and violet — the Nexis signature palette.",
+    ("halcyon", "Halcyon", "Indigo and violet: the Nexis signature palette.",
      291.0, 1.0, 292.0, 0.170, 4.0, 0.145, ("aura", "github-light")),
     ("meridian", "Meridian", "Deep marine blue under a bright cobalt accent.",
      255.0, 1.0, 259.0, 0.160, 2.0, 0.138, ("tokyo-night", "github-light")),
-    ("thicket", "Thicket", "Forest greens with a moss accent — quiet and matte.",
+    ("thicket", "Thicket", "Forest greens with a moss accent: quiet and matte.",
      152.0, 1.0, 150.0, 0.140, -3.0, 0.132, ("atomone", "github-light")),
-    ("vermillion", "Vermillion", "Clay and rose over charcoal — warm, high energy.",
+    ("vermillion", "Vermillion", "Clay and rose over charcoal: warm, high energy.",
      18.0, 1.0, 22.0, 0.160, 3.0, 0.148, ("aura", "xcode-light")),
 
     # ── The loud half of the set ────────────────────────────────────────────
@@ -136,7 +136,7 @@ THEMES = [
      14.0, 1.9, 12.0, 0.190, 2.0, 0.180, ("aura", "xcode-light")),
     ("tangerine", "Tangerine", "Molten orange on a burnt, glowing ground.",
      44.0, 1.9, 48.0, 0.180, -2.0, 0.175, ("atomone", "xcode-light")),
-    ("sulfur", "Sulfur", "Citron and brimstone — acidic yellow-green.",
+    ("sulfur", "Sulfur", "Citron and brimstone: acidic yellow-green.",
      98.0, 1.8, 95.0, 0.175, 3.0, 0.180, ("atomone", "github-light")),
     ("acid", "Acid", "Chartreuse burn-in over a deep green CRT.",
      132.0, 1.8, 128.0, 0.185, -3.0, 0.185, ("aura", "github-light")),
@@ -150,8 +150,98 @@ THEMES = [
      274.0, 2.0, 272.0, 0.185, 3.0, 0.180, ("aura", "github-light")),
     ("ultraviolet", "Ultraviolet", "Blacklight magenta over a plum void.",
      306.0, 2.0, 310.0, 0.190, 4.0, 0.185, ("aura", "github-light")),
-    ("synthwave", "Synthwave", "Hot pink on deep purple — grid, horizon, sunset.",
+    ("synthwave", "Synthwave", "Hot pink on deep purple: grid, horizon, sunset.",
      292.0, 2.1, 340.0, 0.190, 6.0, 0.185, ("aura", "xcode-light")),
+]
+
+# ── Gradients ────────────────────────────────────────────────────────────────
+# Cut from published gradient palettes (2026-11). A theme carries two hues, so
+# each gradient becomes its *deep* end on the surfaces (baseHue, with baseCmul
+# set by how saturated the gradient is: pastels sit near 1.0, vivid ones near
+# 2.0) and its signature colour as the accent (accentHue/accentC). Stops were
+# sampled from the source images and converted to OKLCH; the picks below are
+# that reading, adjusted by eye where the most-chromatic stop was not the one
+# the gradient is about. Same ramp, same floors as everything above.
+#
+# Left out on purpose, because on this ramp they land on an existing theme:
+# Grape Soda (= Ultraviolet), a violet-to-indigo card (= Ultraviolet/Halcyon),
+# and a second Sea Glass.
+GRADIENT_THEMES = [
+    # "Japanese gradient vol 1", @SolutionB2u
+    ("violet-daybreak", "Violet Daybreak", "Indigo night giving way to a pink dawn.",
+     279.0, 1.8, 352.0, 0.150, 4.0, 0.170, ("aura", "xcode-light")),
+    ("peach-sunrise", "Peach Sunrise", "Magenta ground under a soft peach glow.",
+     343.0, 1.7, 40.0, 0.160, 2.0, 0.170, ("aura", "xcode-light")),
+    ("sakura-pond", "Sakura Pond", "Cherry-blossom pink over still teal water.",
+     180.0, 1.4, 355.0, 0.160, 0.0, 0.150, ("atomone", "github-light")),
+    ("lagoon-morning", "Lagoon Morning", "Deep lagoon blue with a shallow aqua edge.",
+     243.0, 1.7, 192.0, 0.140, -2.0, 0.160, ("tokyo-night", "github-light")),
+    ("sunflower-noon", "Sunflower Noon", "Burnt orange under bright sunflower yellow.",
+     44.0, 1.8, 85.0, 0.170, -2.0, 0.170, ("atomone", "xcode-light")),
+    ("bamboo-light", "Bamboo Light", "Deep bamboo green lit with young yellow-green.",
+     160.0, 1.6, 120.0, 0.150, -3.0, 0.150, ("atomone", "github-light")),
+    ("camellia-dusk", "Camellia Dusk", "Crimson dusk with a camellia-pink accent.",
+     15.0, 1.8, 350.0, 0.160, 3.0, 0.170, ("aura", "xcode-light")),
+    ("orchid-twilight", "Orchid Twilight", "Orchid purple fading into rose.",
+     312.0, 2.0, 5.0, 0.170, 5.0, 0.180, ("aura", "xcode-light")),
+    ("star-river", "Star River", "Midnight navy with a faint periwinkle stream.",
+     272.0, 1.5, 290.0, 0.140, 2.0, 0.150, ("tokyo-night", "github-light")),
+    # @heyyashd
+    ("glacier-sky", "Glacier Sky", "Cold slate under clear sky blue.",
+     245.0, 1.3, 235.0, 0.140, 0.0, 0.150, ("tokyo-night", "github-light")),
+    ("candy-bloom", "Candy Bloom", "Lilac surfaces with a candy-pink accent.",
+     320.0, 1.4, 355.0, 0.170, 4.0, 0.170, ("aura", "xcode-light")),
+    ("champagne-haze", "Champagne Haze", "Warm greige with a pale champagne gold.",
+     60.0, 0.5, 70.0, 0.090, 0.0, 0.120, ("atomone", "xcode-light")),
+    ("peach-sunset", "Peach Sunset", "Dusky rose under a soft peach.",
+     10.0, 0.9, 40.0, 0.120, 2.0, 0.140, ("atomone", "xcode-light")),
+    ("blue-hour", "Blue Hour", "Twilight violet with a periwinkle accent.",
+     285.0, 1.2, 265.0, 0.130, -2.0, 0.140, ("tokyo-night", "github-light")),
+    ("apricot-dream", "Apricot Dream", "Muted clay with a warm apricot accent.",
+     30.0, 0.8, 55.0, 0.110, 2.0, 0.130, ("atomone", "xcode-light")),
+    ("solar-cream", "Solar Cream", "Olive-cream surfaces, buttery yellow accent.",
+     90.0, 0.8, 85.0, 0.120, 0.0, 0.130, ("atomone", "xcode-light")),
+    ("acid-lagoon", "Acid Lagoon", "Lagoon green under an acid-lime accent.",
+     165.0, 1.5, 128.0, 0.180, -3.0, 0.170, ("atomone", "github-light")),
+    # "Gradient Color Palettes", @yahyavision
+    ("midnight-bloom", "Midnight Bloom", "Dark violet that blooms into pink.",
+     300.0, 1.3, 355.0, 0.170, 5.0, 0.170, ("aura", "xcode-light")),
+    ("peacock", "Peacock", "Peacock teal with an iridescent blue accent.",
+     175.0, 1.5, 265.0, 0.160, 2.0, 0.160, ("tokyo-night", "github-light")),
+    ("electric-dream", "Electric Dream", "Electric violet-blue with a cyan spark.",
+     265.0, 2.0, 192.0, 0.150, 0.0, 0.180, ("tokyo-night", "github-light")),
+    ("cherry-cola", "Cherry Cola", "Dark cherry with a fizzy coral accent.",
+     20.0, 1.4, 30.0, 0.150, 2.0, 0.160, ("aura", "xcode-light")),
+    ("rose-gold", "Rose Gold", "Dusty rose surfaces, a gold accent.",
+     15.0, 0.9, 50.0, 0.110, 3.0, 0.130, ("atomone", "xcode-light")),
+    ("steel-sky", "Steel Sky", "Blue-grey steel with a cool slate accent.",
+     255.0, 0.7, 250.0, 0.100, 0.0, 0.120, ("github-dark", "github-light")),
+    ("tropical-punch", "Tropical Punch", "Fuchsia ground under a mango-orange accent.",
+     330.0, 1.9, 60.0, 0.180, 4.0, 0.180, ("aura", "xcode-light")),
+    ("volcanic", "Volcanic", "Basalt red under molten orange.",
+     20.0, 1.7, 45.0, 0.190, 0.0, 0.180, ("aura", "xcode-light")),
+    ("cotton-candy", "Cotton Candy", "Lilac fluff with a pink accent.",
+     300.0, 1.0, 350.0, 0.120, 3.0, 0.140, ("aura", "xcode-light")),
+    ("matcha-latte", "Matcha Latte", "Matcha green, soft and milky.",
+     125.0, 0.9, 130.0, 0.120, -2.0, 0.130, ("atomone", "github-light")),
+    ("deep-ocean", "Deep Ocean", "Abyssal blue with a shallow-water accent.",
+     262.0, 1.9, 230.0, 0.150, -2.0, 0.170, ("tokyo-night", "github-light")),
+    ("coral-reef", "Coral Reef", "Deep rose reef under living coral.",
+     355.0, 1.5, 30.0, 0.170, 3.0, 0.170, ("aura", "xcode-light")),
+    ("lilac-haze", "Lilac Haze", "Soft lilac, low glare.",
+     290.0, 0.8, 285.0, 0.130, 2.0, 0.140, ("aura", "github-light")),
+    ("desert-sand", "Desert Sand", "Terracotta dunes with a sand-gold accent.",
+     40.0, 1.2, 70.0, 0.120, -2.0, 0.140, ("atomone", "xcode-light")),
+    ("neon-citrus", "Neon Citrus", "Deep teal under a neon-lime accent.",
+     195.0, 1.6, 115.0, 0.180, -3.0, 0.180, ("atomone", "github-light")),
+    ("sea-glass", "Sea Glass", "Frosted sea-green, calm and matte.",
+     185.0, 0.9, 175.0, 0.110, 0.0, 0.130, ("atomone", "github-light")),
+    ("watermelon", "Watermelon", "Rind green with a melon-pink accent.",
+     150.0, 1.6, 10.0, 0.170, 2.0, 0.170, ("atomone", "xcode-light")),
+    ("mango-tango", "Mango Tango", "Red-orange ground, ripe mango accent.",
+     15.0, 1.7, 70.0, 0.170, -2.0, 0.170, ("atomone", "xcode-light")),
+    ("aurora-night", "Aurora Night", "Night violet with an aurora-green accent.",
+     280.0, 1.6, 165.0, 0.140, 0.0, 0.160, ("tokyo-night", "github-light")),
 ]
 
 
@@ -311,7 +401,12 @@ def check(label, got, floor, failures):
 def main():
     out = {}
     failures = []
-    for tid, name, desc, bh, bcm, ah, ac, ash, anc, editor in THEMES:
+    ids = [t[0] for t in THEMES + GRADIENT_THEMES]
+    dupes = sorted({i for i in ids if ids.count(i) > 1})
+    if dupes:
+        print(f"DUPLICATE THEME IDS: {dupes}", file=sys.stderr)
+        sys.exit(1)
+    for tid, name, desc, bh, bcm, ah, ac, ash, anc, editor in THEMES + GRADIENT_THEMES:
         variants = {}
         for mode, dark in (("dark", True), ("light", False)):
             colors, terminal = build_variant(dark, bh, bcm, ah, ac, ash, anc)
