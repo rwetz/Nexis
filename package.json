@@ -54,7 +54,7 @@
     "@iconify-json/catppuccin": "^1.2.17",
     "@lezer/highlight": "^1.2.4",
     "@nexis-epoch/desktop": "github:rwetz/nexis-epoch#e03b852ede4043b154735b05e3ea28b721b9042e&path:/apps/desktop",
-    "@nexis/design": "github:rwetz/nexis-design#semver:^0.5.0",
+    "@nexis/design": "github:rwetz/nexis-design#semver:^0.6.0",
     "@phosphor-icons/react": "^2.1.10",
     "@radix-ui/react-use-controllable-state": "^1.3.0",
     "@replit/codemirror-vim": "^6.4.0",
