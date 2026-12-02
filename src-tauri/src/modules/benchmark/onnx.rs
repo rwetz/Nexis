@@ -4,16 +4,38 @@
 //! and times warm-up + measured forward passes. Every latency here is real.
 
 use crate::modules::benchmark::domain::*;
+use ort::environment::Environment;
 use ort::session::builder::GraphOptimizationLevel;
 use ort::session::{Session, SessionInputValue};
 use ort::value::{Tensor, TensorElementType, ValueType};
 use std::borrow::Cow;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::time::Instant;
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 
 pub const ONNX_NOTE: &str =
     "Real ONNX Runtime inference on the dropped model. Inputs are synthesized to match the model's signature (so there's no accuracy figure); latency and throughput are measured forward passes.";
+
+/// The process-wide ONNX Runtime environment. Since ort 2.0.0-rc.15 a session
+/// is built from an explicit `Environment`, and ort only keeps a weak reference
+/// to it, so we hold the one strong handle here for the life of the process.
+/// Built lazily on the first benchmark run, under a mutex so two concurrent
+/// runs cannot each build one (ort registers only the first as current).
+static ORT_ENV: Mutex<Option<Environment>> = Mutex::new(None);
+
+fn ort_environment() -> Result<Environment, String> {
+    let mut slot = ORT_ENV.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(env) = slot.as_ref() {
+        return Ok(env.clone());
+    }
+    let env = ort::init()
+        .with_name("nexis")
+        .build()
+        .map_err(|e| format!("ort init: {e}"))?;
+    *slot = Some(env.clone());
+    Ok(env)
+}
 
 /// One resolved input: name, element type, and a concrete (non-symbolic) shape.
 struct InSpec {
@@ -220,7 +242,8 @@ pub fn run(
     };
     let baseline_rss = read_rss(&mut sys);
 
-    let mut session = Session::builder()
+    let env = ort_environment()?;
+    let mut session = Session::builder(&env)
         .map_err(|e| format!("ort init: {e}"))?
         .with_optimization_level(GraphOptimizationLevel::Level3)
         .map_err(|e| format!("ort options: {e}"))?
