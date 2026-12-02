@@ -1,72 +1,55 @@
 version: 2
+
+# One PR per ecosystem per month, majors included.
+#
+# Each npm PR carries a full pnpm-lock.yaml cut from the main of the day it
+# was opened, so the moment one of several sibling PRs merges, every other one
+# conflicts on the lockfile. Dependabot does not reliably rebase on request, and
+# a run used to open ~10 PRs (four groups plus one per major), so the backlog
+# had to be hand-merged every time (Dec 2026: #191-#200 folded into #204).
+# A single group per ecosystem means one lockfile per run and nothing for it to
+# conflict with. The cost: a breaking major turns the whole batch red, and it is
+# fixed in that PR rather than reviewed on its own.
+#
+# Security updates are not governed by this schedule: Dependabot still opens
+# those as soon as an advisory lands.
 updates:
   # ── npm (frontend) ───────────────────────────────────────────────────────────
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 10
+      interval: "monthly"
+    open-pull-requests-limit: 2
     groups:
-      # Keep the many @codemirror/* and @lezer/* packages in one PR.
-      codemirror:
-        patterns:
-          - "@codemirror/*"
-          - "@lezer/*"
-          - "cm6-graphql"
-      # Tauri JS APIs together.
-      tauri:
-        patterns:
-          - "@tauri-apps/*"
-      # React and its types must move together: react and react-dom validate
-      # that they are the *exact* same version at runtime and throw
-      # "Incompatible React versions" otherwise. Ungrouped, dependabot opened
-      # a react-without-react-dom PR (#17) that could never have gone green.
-      react:
-        patterns:
-          - "react"
-          - "react-dom"
-          - "@types/react"
-          - "@types/react-dom"
-      # AI SDK providers together.
-      ai-sdk:
-        patterns:
-          - "@ai-sdk/*"
-          - "ai"
-      # Editor themes together.
-      codemirror-themes:
-        patterns:
-          - "@uiw/*"
-      # Every other minor/patch bump in one PR. Majors still arrive on their
-      # own so a breaking upgrade can be reviewed by itself.
-      npm-minor-patch:
-        update-types: ["minor", "patch"]
+      # Everything, majors included. This also keeps react, react-dom and their
+      # types in one PR, which they need: react and react-dom throw
+      # "Incompatible React versions" unless they are the exact same version
+      # (an ungrouped react-only PR, #17, could never go green).
+      npm-all:
         patterns: ["*"]
 
   # ── Cargo (Rust backend) ─────────────────────────────────────────────────────
   - package-ecosystem: "cargo"
     directory: "/src-tauri"
     schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 2
+    ignore:
+      # ort is a pre-release (2.0.0-rc.N) and its RC bumps break the public API
+      # (rc.15 made Session::builder take an Environment, which broke the
+      # "minor/patch" group in #194). It is pinned exactly in Cargo.toml and
+      # moved by hand, with the benchmark backend checked, when we choose to.
+      - dependency-name: "ort"
     groups:
-      # Tauri crates and plugins move together.
-      tauri:
-        patterns:
-          - "tauri"
-          - "tauri-*"
-      cargo-minor-patch:
-        update-types: ["minor", "patch"]
+      cargo-all:
         patterns: ["*"]
 
   # ── GitHub Actions ───────────────────────────────────────────────────────────
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 2
+      interval: "monthly"
+    open-pull-requests-limit: 1
     groups:
       github-actions:
         patterns: ["*"]
