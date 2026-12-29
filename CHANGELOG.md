@@ -4,6 +4,8 @@ All notable changes to Nexis. Format loosely follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [1.35.0] - 2026-12-29
+
 ### Added
 
 - **Theme Browser: every theme in one window, found by colour.** Settings → Themes no longer splits the themes into a Nexis group and a Gradients group. It shows a **Browse all N themes** card (a strip of the first themes' previews) that opens the Theme Browser in its own window (also in the command palette as **Browse themes**). The browser draws your own app background behind everything, in the active theme, so picking a theme recolours the scene in front of you. Find themes by:
@@ -24,6 +26,10 @@ All notable changes to Nexis. Format loosely follows [Keep a Changelog](https://
 ### Fixed
 
 - **The Epoch window follows Nexis's light/dark mode**: Epoch brings its own design layer, which kept its mode under `nexis-epoch:mode` and defaulted to "system", so a dark Nexis on a light Windows opened a light Epoch. `src/windows/epochTheme.ts` now writes Nexis's Light / Dark / System preference into that key before Epoch mounts. Epoch's provider reads the key only at mount, so changing Nexis's mode while Epoch is open reloads the Epoch window, which drops unsaved in-window state such as a run filter. Theme and contrast are not synced yet; Epoch's own mode setting still works until the next open.
+
+### Security
+
+- **Patched a high `parse5` advisory.** GHSA-wp8c-jm64-5g84: `parse5` >=7.0.0 <8.1.1 can be made to hang by malformed text. Nexis reaches it through chat Markdown (`streamdown`) and the document PDF export (`@formepdf/*`). There is no fixed 7.x, so overrides in `pnpm-workspace.yaml` lift it to 8.1.1 together with `hast-util-raw` 9.2.2, the first version that works with it: with the older one, any HTML tag in a chat message crashed the message. `chatHtml.test.tsx` holds the pair together.
 
 ## [1.34.0] - 2026-12-02
 
