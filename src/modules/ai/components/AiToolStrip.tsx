@@ -18,6 +18,7 @@
  * because you glanced at the queue. The other tools mount on demand.
  */
 
+import { GLASS_HOVER, GLASS_THUMB, GlassStrip } from "@/components/ui/glass-strip";
 import { RailIndicator } from "@/components/ui/rail-indicator";
 import { Icon } from "@/components/icon";
 import { useGlidingRail } from "@/components/ui/use-gliding-rail";
@@ -48,38 +49,40 @@ export function AiToolStrip() {
   if (tools.length < 2) return null;
 
   return (
-    <div
-      ref={rail.containerRef}
-      role="tablist"
-      aria-label="AI tools"
-      className="relative flex shrink-0 items-center gap-0.5 border-b border-border/40 px-2.5 py-1"
-      onPointerLeave={() => rail.setHoverId(null)}
-    >
-      <RailIndicator
-        rail={rail}
-        rect={rail.activeRect}
-        radius={8}
-        className="inset-y-1 bg-primary/12"
-      />
-      {tools.map((t) => (
-        <button
-          key={t.id}
-          type="button"
-          role="tab"
-          aria-selected={active === t.id}
-          ref={(el) => rail.registerItem(t.id, el)}
-          onClick={() => setTool(t.id)}
-          onPointerEnter={() => rail.setHoverId(t.id)}
-          className={cn(
-            "relative z-10 flex items-center gap-1.5 rounded-md px-2 py-1 text-caption font-medium transition-colors",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-            active === t.id ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-          )}
+    <div className="flex shrink-0 border-b border-border/40 px-2 py-1.5">
+      <GlassStrip className="max-w-full">
+        <div
+          ref={rail.containerRef}
+          role="tablist"
+          aria-label="AI tools"
+          className="relative flex h-7 min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          onPointerLeave={() => rail.setHoverId(null)}
         >
-          <Icon name={t.icon} size="xs" active={active === t.id} />
-          {t.label}
-        </button>
-      ))}
+          {rail.hoverId !== active && (
+            <RailIndicator rail={rail} rect={rail.hoverRect} radius={999} className={cn("inset-y-0", GLASS_HOVER)} />
+          )}
+          <RailIndicator rail={rail} rect={rail.activeRect} radius={999} className={cn("inset-y-0", GLASS_THUMB)} />
+          {tools.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={active === t.id}
+              ref={(el) => rail.registerItem(t.id, el)}
+              onClick={() => setTool(t.id)}
+              onPointerEnter={() => rail.setHoverId(t.id)}
+              className={cn(
+                "relative z-10 flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-caption font-medium whitespace-nowrap transition-colors",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                active === t.id ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Icon name={t.icon} size="xs" active={active === t.id} />
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </GlassStrip>
     </div>
   );
 }

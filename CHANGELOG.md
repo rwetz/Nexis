@@ -4,6 +4,33 @@ All notable changes to Nexis. Format loosely follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+## [1.35.0] - 2026-12-29
+
+### Added
+
+- **Theme Browser: every theme in one window, found by colour.** Settings → Themes no longer splits the themes into a Nexis group and a Gradients group. It shows a **Browse all N themes** card (a strip of the first themes' previews) that opens the Theme Browser in its own window (also in the command palette as **Browse themes**). The browser draws your own app background behind everything, in the active theme, so picking a theme recolours the scene in front of you. Find themes by:
+  - **Search** over name, description, author and colour family, every word (so "pink water" finds Sakura Pond).
+  - **Hue chips**: Red, Orange, Yellow, Green, Teal, Blue, Violet, Pink and Neutral, each with a live count under the other filters. A theme is filed by its accent's OKLCH hue (`src/modules/theme/themeColor.ts`); below 0.04 chroma it is Neutral.
+  - **A hue wheel**: drag or click the ring, or use the arrow keys (15 degrees a step, Shift for 45; Delete, Backspace or Escape clears). Themes within 40 degrees are kept, closest first. A theme whose surfaces carry their own hue is also found by it, ranked a step behind accent matches, so a teal pick still finds Sakura Pond's teal water.
+  - **All / Favourites / Yours**, and a Dark / Light / System switch.
+
+  With no hue picked the grid runs round the colour wheel, so neighbours look like neighbours. Each tile previews its theme in two of its colours, not one: the accent plus the surfaces' own hue where they have one, otherwise a neighbouring terminal colour (`previewColors`).
+- **Favourite themes.** A heart on every tile in the Theme Browser keeps a theme in the new `favoriteThemes` preference (synced across windows like every other preference). Settings → Themes lists your favourites, with the current theme in front when it is not one of them, where the two long built-in groups used to be; with none hearted it shows the current theme and how to add some.
+- **nexis-design's glass in Nexis.** The 0.6 glass components (GlassSegmented, GlassField, GlassChip, GlassButton, LiquidGlass) had been installed but never drawn, because Nexis has its own theme engine and so never defined the `--glass*` tokens they are made of. Nexis now imports the design package's `glass-tokens.css`, which derives them from `--foreground` and `--popover`, both of which `applyTheme` sets for every theme, and Tailwind scans the design's glass components so their classes are emitted. `ThemeProvider` drives `--glass-user-tint`: 0 with window glass on, 0.92 with it off, where there is no scene to see through. `glassTokens.test.ts` fails if a component uses a glass token nothing defines, or if a built-in theme stops setting the colours the tokens derive from.
+- **Nexis starts in the look Nexis Hub shares.** With look sharing on in Hub, Nexis takes its Light / Dark / System mode, theme, contrast and window glass at the next launch. Each shared look is applied once, so a theme you pick in Nexis afterwards stays until you change the look in Hub. A Hub theme Nexis does not have is skipped. Without Hub nothing changes (`src/modules/theme/familyLook.ts`, the `nexis-family` crate).
+
+### Changed
+
+- **The chrome over the scene is glass.** The bottom panel's tab strip, the AI window's tool strip and the title bar's tool launchers sit on a glass capsule with a glass selection that slides between tabs, replacing the coloured underline and tinted pill. They keep their tab semantics, status dots and counts (`GlassStrip` in `src/components/ui/glass-strip.tsx` borrows the design's material rather than swapping in its radio-group control). The bottom panel's strip grows from 32 to 40 px to fit. The bottom panel itself is now see-through under window glass: it was already a glass pane, but its own root and most sessions (Problems, Debugger and others) filled themselves with a solid card colour that covered the glass edge to edge. Under glass those fills give way to the pane; form fields keep theirs. Settings → Themes' Light/Dark/System, Glass tint and Effect colours choices are now the design's GlassSegmented.
+
+### Fixed
+
+- **The Epoch window follows Nexis's light/dark mode**: Epoch brings its own design layer, which kept its mode under `nexis-epoch:mode` and defaulted to "system", so a dark Nexis on a light Windows opened a light Epoch. `src/windows/epochTheme.ts` now writes Nexis's Light / Dark / System preference into that key before Epoch mounts. Epoch's provider reads the key only at mount, so changing Nexis's mode while Epoch is open reloads the Epoch window, which drops unsaved in-window state such as a run filter. Theme and contrast are not synced yet; Epoch's own mode setting still works until the next open.
+
+### Security
+
+- **Patched a high `parse5` advisory.** GHSA-wp8c-jm64-5g84: `parse5` >=7.0.0 <8.1.1 can be made to hang by malformed text. Nexis reaches it through chat Markdown (`streamdown`) and the document PDF export (`@formepdf/*`). There is no fixed 7.x, so overrides in `pnpm-workspace.yaml` lift it to 8.1.1 together with `hast-util-raw` 9.2.2, the first version that works with it: with the older one, any HTML tag in a chat message crashed the message. `chatHtml.test.tsx` holds the pair together.
+
 ## [1.34.0] - 2026-12-02
 
 ### Added

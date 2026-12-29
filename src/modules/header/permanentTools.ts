@@ -29,12 +29,12 @@ const REPLACED_VIEWS: Readonly<Record<string, SidebarViewId>> = {
 };
 
 /** The launchers the enabled packs allow, in declaration order. */
-export function visibleTools<T extends Pick<ToolWindowContribution, "id" | "pack">>(
+export function visibleTools<T extends Pick<ToolWindowContribution, "id" | "pack" | "launcher">>(
   tools: readonly T[],
   enabledPacks: readonly PackId[],
 ): T[] {
   const enabled = new Set(enabledPacks);
-  return tools.filter((tool) => !tool.pack || enabled.has(tool.pack));
+  return tools.filter((tool) => tool.launcher !== false && (!tool.pack || enabled.has(tool.pack)));
 }
 
 /**

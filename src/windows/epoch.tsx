@@ -26,6 +26,7 @@ import { TOOL_WINDOW_OPENED_EVENT, type ToolWindowOpened } from "@/modules/windo
 import { requestToolHostAction } from "@/modules/window/toolWindowHost";
 import { centreTrafficLights, TITLE_BAR_HEIGHT } from "@/modules/window/titleBar";
 import { installEpochGlass } from "./epochGlass";
+import { followNexisMode, syncEpochMode } from "./epochTheme";
 
 const nexisHost: EpochHost = {
   kind: "nexis",
@@ -56,7 +57,9 @@ const nexisHost: EpochHost = {
   },
 };
 
-mountEpoch(document.getElementById("root")!, nexisHost);
+// Epoch keeps its own light/dark mode; start it on Nexis's before mounting.
+void syncEpochMode().then(() => mountEpoch(document.getElementById("root")!, nexisHost));
+followNexisMode();
 // Epoch does not load Nexis's ThemeProvider, so the Glass setting reaches
 // this window here.
 installEpochGlass();

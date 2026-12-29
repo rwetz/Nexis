@@ -4,7 +4,7 @@
 // ║  2026                                ║
 // ╚══════════════════════════════════════╝
 
-import { Icon, type IconName } from "@/components/icon";
+import { Icon } from "@/components/icon";
 import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
@@ -65,11 +65,12 @@ import { deleteCustomTheme, saveCustomTheme } from "@/modules/theme/customThemes
 import { exportLumenPalette, importLumenPalette } from "@/modules/theme/lumenExchange";
 import { parseLumenWorkspaceHandoff } from "@/modules/theme/lumenWorkspace";
 import { deleteThemeFile, emitThemeEdit } from "@/modules/theme/themeFiles";
-import {
-  getBuiltinTheme,
-  listGradientThemes,
-  listNexisThemes,
-} from "@/modules/theme/themes";
+import { getBuiltinTheme, listBuiltinThemes } from "@/modules/theme/themes";
+import { previewBackground } from "@/modules/theme/themeColor";
+import type { IconName as DesignIconName } from "@nexis/design/icon";
+import { GlassSegmented } from "@nexis/design/ui/glass-controls";
+import { THEME_BROWSER_TOOL } from "@/modules/theme/browser/toolWindow";
+import { openToolWindow } from "@/modules/window/toolWindow";
 import { validateTheme } from "@/modules/theme/validateTheme";
 import { DEFAULT_THEME_ID } from "@/modules/theme/types";
 import type { Theme } from "@/modules/theme/types";
@@ -121,7 +122,7 @@ const GLASS_MODES: {
   { id: "tinted",  label: "Tinted",  description: "Mostly solid, a hint of depth", shell: 0.86, blur: 26 },
 ];
 
-const MODE_OPTIONS: { id: ThemePref; label: string; icon: IconName }[] = [
+const MODE_OPTIONS: { id: ThemePref; label: string; icon: DesignIconName }[] = [
   { id: "light", label: "Light", icon: "theme-light" },
   { id: "dark", label: "Dark", icon: "theme-dark" },
   { id: "system", label: "System", icon: "computer" },
@@ -231,8 +232,14 @@ const onEditTheme = (id: string) => {
 
 export function ThemesSection() {
   const { themeId, setThemeId, resolvedMode, customThemes, mode, setMode } = useTheme();
-  const nexisThemes = listNexisThemes();
-  const gradientThemes = listGradientThemes();
+  const builtinThemes = listBuiltinThemes();
+  const favoriteIds = usePreferencesStore((s) => s.favoriteThemes);
+  // Favourites in the order they were hearted, built-in or yours, skipping
+  // any that no longer exist. The current theme leads when it is not one.
+  const byId = new Map([...builtinThemes, ...customThemes].map((t) => [t.id, t] as const));
+  const favoriteThemes = favoriteIds.flatMap((id) => byId.get(id) ?? []);
+  const current = byId.get(themeId);
+  const quickThemes = current && !favoriteIds.includes(themeId) ? [current, ...favoriteThemes] : favoriteThemes;
 
   const [importError, setImportError] = useState<string | null>(null);
   const [workspaceStatus, setWorkspaceStatus] = useState<string | null>(null);
@@ -488,18 +495,15 @@ export function ThemesSection() {
           {draggingTheme ? (
             <DropHint>Drop a .nexis-theme or Lumen palette to add it</DropHint>
           ) : null}
-          <ThemeGroup
-            label="Nexis"
-            hint="One contrast ramp across every hue."
-            themes={nexisThemes}
-            themeId={themeId}
+          <BrowseThemesCard
+            themes={builtinThemes}
+            count={builtinThemes.length + customThemes.length}
             resolvedMode={resolvedMode}
-            onSelect={setThemeId}
           />
           <ThemeGroup
-            label="Gradients"
-            hint="A gradient's deep end on the surfaces, its brightest colour as the accent."
-            themes={gradientThemes}
+            label={favoriteThemes.length ? "Favourites" : "Current"}
+            hint={favoriteThemes.length ? undefined : "Heart themes in the browser to keep them here."}
+            themes={quickThemes}
             themeId={themeId}
             resolvedMode={resolvedMode}
             onSelect={setThemeId}
@@ -694,7 +698,7 @@ export function ThemesSection() {
 /** Stable keys for the three fixed colour slots (never reordered). */
 const EFFECT_COLOR_SLOTS = ["first", "second", "third"] as const;
 
-const COLOR_SOURCES: { id: "theme" | "custom"; label: string; icon: IconName }[] = [
+const COLOR_SOURCES: { id: "theme" | "custom"; label: string; icon: DesignIconName }[] = [
   { id: "theme", label: "Theme", icon: "theme" },
   { id: "custom", label: "Custom", icon: "brush" },
 ];
@@ -926,6 +930,11 @@ function JumpBar() {
   );
 }
 
+/**
+ * A choice of two or three, on nexis-design's glass track: the Settings
+ * window is a glass overlay, so its choices are glass too rather than a grey
+ * box of buttons (RULES R6.16, "Apps adopt": `<Segmented`).
+ */
 function Segmented<T extends string>({
   label,
   value,
@@ -934,35 +943,10 @@ function Segmented<T extends string>({
 }: {
   label: string;
   value: T;
-  options: { id: T; label: string; icon: IconName }[];
+  options: { id: T; label: string; icon: DesignIconName }[];
   onChange: (v: T) => void;
 }) {
-  return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      className="inline-flex gap-0.5 rounded-lg border border-border/60 bg-muted/30 p-0.5"
-    >
-      {options.map((o) => (
-        <button
-          key={o.id}
-          type="button"
-          role="radio"
-          aria-checked={value === o.id}
-          onClick={() => onChange(o.id)}
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-caption transition-colors",
-            value === o.id
-              ? "bg-background font-medium text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          <Icon name={o.icon} size="xs" active={value === o.id} />
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
+  return <GlassSegmented label={label} value={value} segments={options} onChange={onChange} size="sm" />;
 }
 
 function ErrorNote({ children, onDismiss }: { children: ReactNode; onDismiss: () => void }) {
@@ -1296,6 +1280,41 @@ function welcomeBgPreview(id: BuiltinWelcomeBgId, primary: string): string {
     case "ferrofluid":
       return `radial-gradient(circle at 30% 40%, ${c1} 0%, transparent 40%), radial-gradient(circle at 70% 60%, ${c0} 0%, transparent 45%), ${night}`;
   }
+}
+
+/**
+ * The way into the Theme Browser: a strip of every theme's preview, so the
+ * card itself shows how many colours are waiting behind it.
+ */
+function BrowseThemesCard({
+  themes,
+  count,
+  resolvedMode,
+}: {
+  themes: Theme[];
+  count: number;
+  resolvedMode: "dark" | "light";
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => void openToolWindow(THEME_BROWSER_TOOL)}
+      className="group flex items-center gap-4 rounded-xl border border-border/60 bg-card/60 p-3 text-left transition-colors hover:border-border hover:bg-card"
+    >
+      <span aria-hidden className="flex h-12 w-40 shrink-0 overflow-hidden rounded-lg border border-border/40">
+        {themes.slice(0, 12).map((t) => (
+          <span key={t.id} className="h-full flex-1" style={{ background: previewBackground(t, resolvedMode) }} />
+        ))}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-ui font-medium">Browse all {count} themes</span>
+        <span className="text-caption text-muted-foreground">
+          Search by name or colour, and heart the ones you like. Opens in its own window.
+        </span>
+      </span>
+      <Icon name="arrow-right" size="sm" className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+    </button>
+  );
 }
 
 function GroupLabel({ label, hint }: { label: string; hint?: string }) {

@@ -8,6 +8,7 @@ import { Reorder, useReducedMotion } from "motion/react";
 import { useMemo, useRef, useState } from "react";
 import { CAPABILITY_TOOL_WINDOWS } from "@/capabilities";
 import { Icon } from "@/components/icon";
+import { GlassStrip } from "@/components/ui/glass-strip";
 import { cn } from "@/lib/utils";
 import { usePreferencesStore } from "@/modules/settings/preferences";
 import { setTitlebarToolOrder } from "@/modules/settings/store";
@@ -63,58 +64,60 @@ export function TitlebarTools({
   };
 
   return (
-    <Reorder.Group
-      as="div"
-      axis="x"
-      values={order}
-      onReorder={setDragOrder}
-      role="toolbar"
-      aria-label="Tools"
-      className="flex shrink-0 items-center gap-0.5 pl-1"
-    >
-      {order.map((id) => {
-        const tool = byId.get(id);
-        if (!tool) return null;
-        return (
-          <Reorder.Item
-            key={id}
-            value={id}
-            as="div"
-            layout={reduceMotion ? undefined : "position"}
-            onDragStart={() => {
-              dragged.current = true;
-            }}
-            onDragEnd={commit}
-            // Keep the press from reaching the titlebar's window-drag region.
-            onPointerDown={(e) => e.stopPropagation()}
-            whileDrag={{ scale: 1.06, zIndex: 1 }}
-            className="relative"
-          >
-            <button
-              type="button"
-              title={`Open ${tool.label}: drag to reorder`}
-              aria-label={`Open ${tool.label}`}
-              onClick={() => {
-                // The click that ends a drag is not a request to open.
-                if (dragged.current) {
-                  dragged.current = false;
-                  return;
-                }
-                onOpenTool(tool.id);
+    <GlassStrip className="ml-1 shrink-0">
+      <Reorder.Group
+        as="div"
+        axis="x"
+        values={order}
+        onReorder={setDragOrder}
+        role="toolbar"
+        aria-label="Tools"
+        className="flex shrink-0 items-center gap-0.5"
+      >
+        {order.map((id) => {
+          const tool = byId.get(id);
+          if (!tool) return null;
+          return (
+            <Reorder.Item
+              key={id}
+              value={id}
+              as="div"
+              layout={reduceMotion ? undefined : "position"}
+              onDragStart={() => {
+                dragged.current = true;
               }}
-              className={cn(
-                "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md text-ui font-medium text-muted-foreground transition-[color,background-color,transform] duration-150 active:scale-95",
-                "hover:bg-primary/[0.07] hover:text-primary dark:hover:bg-primary/[0.1]",
-                "focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none",
-                compact ? "size-7" : "h-7 px-2",
-              )}
+              onDragEnd={commit}
+              // Keep the press from reaching the titlebar's window-drag region.
+              onPointerDown={(e) => e.stopPropagation()}
+              whileDrag={{ scale: 1.06, zIndex: 1 }}
+              className="relative"
             >
-              <Icon name={tool.icon} size="sm" />
-              {!compact && <span>{tool.label}</span>}
-            </button>
-          </Reorder.Item>
-        );
-      })}
-    </Reorder.Group>
+              <button
+                type="button"
+                title={`Open ${tool.label}: drag to reorder`}
+                aria-label={`Open ${tool.label}`}
+                onClick={() => {
+                  // The click that ends a drag is not a request to open.
+                  if (dragged.current) {
+                    dragged.current = false;
+                    return;
+                  }
+                  onOpenTool(tool.id);
+                }}
+                className={cn(
+                  "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full text-ui font-medium text-foreground/75 transition-[color,background-color,transform] duration-(--dur-tap) active:scale-95",
+                  "hover:bg-(--glass-selection) hover:text-foreground",
+                  "focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none",
+                  compact ? "size-7" : "h-7 px-2.5",
+                )}
+              >
+                <Icon name={tool.icon} size="sm" />
+                {!compact && <span>{tool.label}</span>}
+              </button>
+            </Reorder.Item>
+          );
+        })}
+      </Reorder.Group>
+    </GlassStrip>
   );
 }

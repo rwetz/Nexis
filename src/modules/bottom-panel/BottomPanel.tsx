@@ -23,6 +23,7 @@
  * contribution directly.
  */
 
+import { GLASS_HOVER, GLASS_THUMB, GlassStrip } from "@/components/ui/glass-strip";
 import { RailIndicator } from "@/components/ui/rail-indicator";
 import { Icon } from "@/components/icon";
 import { useGlidingRail } from "@/components/ui/use-gliding-rail";
@@ -75,71 +76,74 @@ export function BottomPanel({ renderBuiltin }: Props) {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-card" data-bottom-panel>
-      <div className="flex h-8 shrink-0 items-center border-b border-border/50 pl-1.5 pr-1">
-        <div
-          ref={rail.containerRef}
-          role="tablist"
-          aria-label="Bottom panel"
-          className="relative flex h-full min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          onPointerLeave={() => rail.setHoverId(null)}
-        >
-          {rail.hoverId !== active && (
+      <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border/50 pl-1.5 pr-1">
+        <GlassStrip className="min-w-0 flex-1 sm:flex-initial">
+          <div
+            ref={rail.containerRef}
+            role="tablist"
+            aria-label="Bottom panel"
+            className="relative flex h-7 min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            onPointerLeave={() => rail.setHoverId(null)}
+          >
+            {rail.hoverId !== active && (
+              <RailIndicator
+                rail={rail}
+                rect={rail.hoverRect}
+                radius={999}
+                className={cn("inset-y-0", GLASS_HOVER)}
+              />
+            )}
             <RailIndicator
               rail={rail}
-              rect={rail.hoverRect}
-              radius={1}
-              className="bottom-0 h-[2px] bg-primary/30"
+              rect={rail.activeRect}
+              radius={999}
+              className={cn("inset-y-0", GLASS_THUMB)}
             />
-          )}
-          <RailIndicator
-            rail={rail}
-            rect={rail.activeRect}
-            radius={1}
-            className="bottom-0 h-[2px] bg-primary"
-          />
-          {tabs.map((t) => {
-            const isActive = t.id === active;
-            const state = status[t.id] ?? "idle";
-            return (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                ref={(el) => rail.registerItem(t.id, el)}
-                onClick={() => setTab(t.id)}
-                onPointerEnter={() => rail.setHoverId(t.id)}
-                onFocus={() => rail.setHoverId(t.id)}
-                className={cn(
-                  "relative z-10 flex h-6 shrink-0 items-center gap-1.5 rounded-md px-2 text-caption font-medium whitespace-nowrap transition-colors",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                  isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {state !== "idle" && (
-                  <span
-                    aria-label={state === "running" ? "running" : "finished with failures"}
-                    className={cn(
-                      "h-1.5 w-1.5 shrink-0 rounded-full",
-                      state === "running" ? "nexis-blink bg-primary" : "bg-destructive",
-                    )}
-                  />
-                )}
-                {t.label}
-                {t.id === PROBLEMS_TAB && problemCount > 0 && (
-                  <span
-                    className={cn(
-                      "tabular-nums",
-                      errorCount > 0 ? "text-destructive" : "text-warning",
-                    )}
-                  >
-                    {problemCount > 99 ? "99+" : problemCount}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+            {tabs.map((t) => {
+              const isActive = t.id === active;
+              const state = status[t.id] ?? "idle";
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  ref={(el) => rail.registerItem(t.id, el)}
+                  onClick={() => setTab(t.id)}
+                  onPointerEnter={() => rail.setHoverId(t.id)}
+                  onFocus={() => rail.setHoverId(t.id)}
+                  className={cn(
+                    "relative z-10 flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-caption font-medium whitespace-nowrap transition-colors",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                    isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {state !== "idle" && (
+                    <span
+                      aria-label={state === "running" ? "running" : "finished with failures"}
+                      className={cn(
+                        "h-1.5 w-1.5 shrink-0 rounded-full",
+                        state === "running" ? "nexis-blink bg-primary" : "bg-destructive",
+                      )}
+                    />
+                  )}
+                  {t.label}
+                  {t.id === PROBLEMS_TAB && problemCount > 0 && (
+                    <span
+                      className={cn(
+                        "tabular-nums",
+                        errorCount > 0 ? "text-destructive" : "text-warning",
+                      )}
+                    >
+                      {problemCount > 99 ? "99+" : problemCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </GlassStrip>
+        <span aria-hidden className="flex-1" />
         <button
           type="button"
           onClick={toggleMaximized}
