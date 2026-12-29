@@ -50,6 +50,10 @@ export type ToolWindowContribution = {
   pack?: PackId;
   render: () => ReactNode;
   renderActions?: () => ReactNode;
+  /** `false` keeps it out of the titlebar's launcher row: a window opened
+   * from somewhere specific (the Theme Browser, from Settings and the
+   * palette) rather than an app-level destination. */
+  launcher?: boolean;
   /** A page of its own (`epoch.html`) instead of `/?tool=<id>` in the
    * ToolWindowShell: for a tool that brings its own UI stack, which Epoch
    * does (src/windows/epoch.tsx). `render` is never shown for such a tool. */

@@ -123,10 +123,10 @@ importers:
         version: 1.2.5
       '@nexis-epoch/desktop':
         specifier: github:rwetz/nexis-epoch#e03b852ede4043b154735b05e3ea28b721b9042e&path:/apps/desktop
-        version: https://codeload.github.com/rwetz/nexis-epoch/tar.gz/e03b852ede4043b154735b05e3ea28b721b9042e#path:/apps/desktop(acb5e2f663ba507db8c431d17e2f5520)
+        version: https://codeload.github.com/rwetz/nexis-epoch/tar.gz/e03b852ede4043b154735b05e3ea28b721b9042e#path:/apps/desktop(ffb85bda9d71cf6043652cb4e4272953)
       '@nexis/design':
-        specifier: github:rwetz/nexis-design#semver:^0.6.0
-        version: https://codeload.github.com/rwetz/nexis-design/tar.gz/522e477d7a6620e6f82e5812e6d2f1ad6bae3ccf(@codemirror/view@6.44.2)(@fontsource-variable/geist-mono@5.3.0)(@fontsource-variable/inter@5.3.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-virtual@3.14.28(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tauri-apps/api@2.12.5)(@tauri-apps/plugin-os@2.4.0)(class-variance-authority@0.7.1)(clsx@2.1.1)(cmdk@1.1.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(motion@13.5.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ogl@1.0.11)(radix-ui@1.8.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-resizable-panels@4.27.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(tailwind-merge@3.7.1)(tailwindcss@4.3.5)(tw-animate-css@1.4.0)
+        specifier: file:../nexis-design
+        version: file:../nexis-design(@codemirror/view@6.44.2)(@fontsource-variable/geist-mono@5.3.0)(@fontsource-variable/inter@5.3.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-virtual@3.14.28(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tauri-apps/api@2.12.5)(@tauri-apps/plugin-os@2.4.0)(class-variance-authority@0.7.1)(clsx@2.1.1)(cmdk@1.1.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(motion@13.5.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ogl@1.0.11)(radix-ui@1.8.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-resizable-panels@4.27.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(tailwind-merge@3.7.1)(tailwindcss@4.3.5)(tw-animate-css@1.4.0)
       '@phosphor-icons/react':
         specifier: ^2.1.10
         version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -687,9 +687,6 @@ packages:
 
   '@codemirror/merge@6.13.0':
     resolution: {integrity: sha512-JiGYUH7C3o+dDNdc3k8Rcn3aCkczWn3RgonF7n8Psy2S5YRlPFx60NRgcCoO69SVP9lxqDiedqHWt9dNP1dUWw==}
-
-  '@codemirror/search@6.7.2':
-    resolution: {integrity: sha512-gUYkYhT2+n/+VGZ+8EzE5WFkYZUZYm1VOKDudIsNqh42uRVQJ0a6Yss9sdKT3MeOYfuL1N6AZA57oza0Oyr0LA==}
 
   '@codemirror/search@6.7.3':
     resolution: {integrity: sha512-pD3bONMUhzkg4+cTpk3mkh3UAveJbZ5fhqPlRhYsP7mgBPEGhyy+8aUvy7Nggsc8MlZMkS1SKGzC7iFGh4YkUw==}
@@ -1397,9 +1394,8 @@ packages:
     peerDependencies:
       '@nexis/design': '*'
 
-  '@nexis/design@https://codeload.github.com/rwetz/nexis-design/tar.gz/522e477d7a6620e6f82e5812e6d2f1ad6bae3ccf':
-    resolution: {gitHosted: true, tarball: https://codeload.github.com/rwetz/nexis-design/tar.gz/522e477d7a6620e6f82e5812e6d2f1ad6bae3ccf}
-    version: 0.6.0
+  '@nexis/design@file:../nexis-design':
+    resolution: {directory: ../nexis-design, type: directory}
     hasBin: true
     peerDependencies:
       '@codemirror/view': ^6.43.15
@@ -3409,9 +3405,6 @@ packages:
 
   '@types/node@26.6.11':
     resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
-
-  '@types/node@26.6.3':
-    resolution: {integrity: sha512-dsqMQQoeTLqu9wynDD00q573mNzso3IdQOAfHRJqLCcmCFPoGo9A1bDpUcv/9tnKpErQWv9uKeGfl37EIS02Yg==}
 
   '@types/normalize-package-data@2.4.4':
     resolution: {integrity: sha512-37i+OaWTh9qeK4LSHPsyRC7NahnGotNuZvjLSgcPzblpHB3rrCJxAOgI5gCdKm7coonsaX1Of0ILiTcnZjbfxA==}
@@ -6522,6 +6515,7 @@ packages:
 
   tw-animate-css@1.4.0:
     resolution: {integrity: sha512-7bziOlRqH0hJx80h/3mbicLW7o8qLsH5+RaLR2t+OHM3D0JlWGODQKQ4cxbK7WlvmUxpcj6Kgu6EKqjrGFe3QQ==}
+    deprecated: Versions prior to 1.5.0 are no longer maintained. Please update to version 1.5.0+
 
   type-check@0.4.0:
     resolution: {integrity: sha512-XleUoc9uwGXqjWwXaUTZAmzMcFZ5858QA2vvx1Ur5xIcixXIP+8LnFDgRplU30us6teqdlskFfu+ae4K79Ooew==}
@@ -7436,12 +7430,6 @@ snapshots:
       '@lezer/highlight': 1.2.5
       style-mod: 4.1.3
 
-  '@codemirror/search@6.7.2':
-    dependencies:
-      '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.44.2
-      crelt: 1.0.7
-
   '@codemirror/search@6.7.3':
     dependencies:
       '@codemirror/state': 6.7.6
@@ -7898,7 +7886,7 @@ snapshots:
 
   '@jest/pattern@30.5.0':
     dependencies:
-      '@types/node': 26.6.3
+      '@types/node': 26.6.11
       jest-regex-util: 30.5.0
 
   '@jest/schemas@30.5.0':
@@ -7911,7 +7899,7 @@ snapshots:
       '@jest/schemas': 30.5.0
       '@types/istanbul-lib-coverage': 2.0.6
       '@types/istanbul-reports': 3.0.4
-      '@types/node': 26.6.3
+      '@types/node': 26.6.11
       '@types/yargs': 17.0.35
       chalk: 4.1.2
 
@@ -8037,7 +8025,7 @@ snapshots:
       '@tybys/wasm-util': 0.10.3
     optional: true
 
-  '@nexis-epoch/desktop@https://codeload.github.com/rwetz/nexis-epoch/tar.gz/e03b852ede4043b154735b05e3ea28b721b9042e#path:/apps/desktop(acb5e2f663ba507db8c431d17e2f5520)':
+  '@nexis-epoch/desktop@https://codeload.github.com/rwetz/nexis-epoch/tar.gz/e03b852ede4043b154735b05e3ea28b721b9042e#path:/apps/desktop(ffb85bda9d71cf6043652cb4e4272953)':
     dependencies:
       '@codemirror/autocomplete': 6.20.4
       '@codemirror/commands': 6.11.2
@@ -8052,7 +8040,7 @@ snapshots:
       '@fontsource-variable/geist-mono': 5.3.0
       '@fontsource-variable/space-grotesk': 5.3.0
       '@lezer/highlight': 1.2.5
-      '@nexis/design': https://codeload.github.com/rwetz/nexis-design/tar.gz/522e477d7a6620e6f82e5812e6d2f1ad6bae3ccf(@codemirror/view@6.44.2)(@fontsource-variable/geist-mono@5.3.0)(@fontsource-variable/inter@5.3.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-virtual@3.14.28(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tauri-apps/api@2.12.5)(@tauri-apps/plugin-os@2.4.0)(class-variance-authority@0.7.1)(clsx@2.1.1)(cmdk@1.1.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(motion@13.5.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ogl@1.0.11)(radix-ui@1.8.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-resizable-panels@4.27.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(tailwind-merge@3.7.1)(tailwindcss@4.3.5)(tw-animate-css@1.4.0)
+      '@nexis/design': file:../nexis-design(@codemirror/view@6.44.2)(@fontsource-variable/geist-mono@5.3.0)(@fontsource-variable/inter@5.3.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-virtual@3.14.28(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tauri-apps/api@2.12.5)(@tauri-apps/plugin-os@2.4.0)(class-variance-authority@0.7.1)(clsx@2.1.1)(cmdk@1.1.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(motion@13.5.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ogl@1.0.11)(radix-ui@1.8.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-resizable-panels@4.27.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(tailwind-merge@3.7.1)(tailwindcss@4.3.5)(tw-animate-css@1.4.0)
       '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-table': 8.21.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-virtual': 3.14.28(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -8080,8 +8068,8 @@ snapshots:
       - immer
       - use-sync-external-store
 
-  ? '@nexis/design@https://codeload.github.com/rwetz/nexis-design/tar.gz/522e477d7a6620e6f82e5812e6d2f1ad6bae3ccf(@codemirror/view@6.44.2)(@fontsource-variable/geist-mono@5.3.0)(@fontsource-variable/inter@5.3.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-virtual@3.14.28(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tauri-apps/api@2.12.5)(@tauri-apps/plugin-os@2.4.0)(class-variance-authority@0.7.1)(clsx@2.1.1)(cmdk@1.1.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(motion@13.5.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ogl@1.0.11)(radix-ui@1.8.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-resizable-panels@4.27.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(tailwind-merge@3.7.1)(tailwindcss@4.3.5)(tw-animate-css@1.4.0)'
-  : dependencies:
+  '@nexis/design@file:../nexis-design(@codemirror/view@6.44.2)(@fontsource-variable/geist-mono@5.3.0)(@fontsource-variable/inter@5.3.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/react-virtual@3.14.28(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tauri-apps/api@2.12.5)(@tauri-apps/plugin-os@2.4.0)(class-variance-authority@0.7.1)(clsx@2.1.1)(cmdk@1.1.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(motion@13.5.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ogl@1.0.11)(radix-ui@1.8.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-resizable-panels@4.27.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(sonner@2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(tailwind-merge@3.7.1)(tailwindcss@4.3.5)(tw-animate-css@1.4.0)':
+    dependencies:
       '@fontsource-variable/geist-mono': 5.3.0
       '@fontsource-variable/inter': 5.3.0
       '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -9844,10 +9832,6 @@ snapshots:
     dependencies:
       undici-types: 8.9.0
 
-  '@types/node@26.6.3':
-    dependencies:
-      undici-types: 8.9.0
-
   '@types/normalize-package-data@2.4.4': {}
 
   '@types/parse-json@4.0.2':
@@ -9863,7 +9847,7 @@ snapshots:
 
   '@types/set-cookie-parser@2.4.10':
     dependencies:
-      '@types/node': 26.6.3
+      '@types/node': 26.6.11
     optional: true
 
   '@types/sinonjs__fake-timers@15.0.1': {}
@@ -10738,10 +10722,10 @@ snapshots:
   codemirror@6.0.2:
     dependencies:
       '@codemirror/autocomplete': 6.20.4
-      '@codemirror/commands': 6.11.1
+      '@codemirror/commands': 6.11.2
       '@codemirror/language': 6.13.1
       '@codemirror/lint': 6.9.8
-      '@codemirror/search': 6.7.2
+      '@codemirror/search': 6.7.3
       '@codemirror/state': 6.7.6
       '@codemirror/view': 6.44.2
 
@@ -11768,7 +11752,7 @@ snapshots:
     dependencies:
       '@jest/expect-utils': 30.5.2
       '@jest/types': 30.5.1
-      '@types/node': 26.6.3
+      '@types/node': 26.6.11
       jest-util: 30.5.1
 
   jest-regex-util@30.5.0: {}
@@ -11776,7 +11760,7 @@ snapshots:
   jest-util@30.5.1:
     dependencies:
       '@jest/types': 30.5.1
-      '@types/node': 26.6.3
+      '@types/node': 26.6.11
       chalk: 4.1.2
       ci-info: 4.4.0
       graceful-fs: 4.2.11

@@ -34,5 +34,7 @@ it("persists glass settings and applies changes to the document", async () => {
   );
   act(() => usePreferencesStore.setState({ glassChrome: "off" }));
   await waitFor(() => expect(document.documentElement.hasAttribute("data-glass-chrome")).toBe(false));
+  // No scene to see through: the nexis-design glass components go nearly opaque.
+  expect(document.documentElement.style.getPropertyValue("--glass-user-tint")).toBe("0.92");
   view.unmount();
 });

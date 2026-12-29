@@ -1,11 +1,20 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "@nexis/design/styles/glass.css";
+/* The theme bridge (nexis-design RULES R6.15): Nexis runs its own theme
+ * engine, so it imports the package's glass tokens rather than its
+ * globals.css. They derive from --popover and --foreground, which every Nexis
+ * theme sets. `src/modules/theme/glassTokens.test.ts` fails if one goes missing. */
+@import "@nexis/design/styles/glass-tokens.css";
 @import "shadcn/tailwind.css";
 @import "./fonts.css";
 @import "./code-highlight.css";
 
 @source "../../node_modules/streamdown/dist/index.js";
+/* The nexis-design glass components Nexis renders: their classes live in the
+ * package's source, which Tailwind would not otherwise scan. */
+@source "../../node_modules/@nexis/design/src/components/ui/liquid-glass.tsx";
+@source "../../node_modules/@nexis/design/src/components/ui/glass-*.tsx";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -1508,6 +1517,16 @@ html[data-glass-chrome] [data-glass-surface] [data-glass-surface="pane"] {
   background-color: transparent !important;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+/* The bottom panel is a glass pane (PanelDock), but its own root and most of
+ * its sessions (Problems, Debugger, ...) fill themselves with a solid
+ * bg-card or bg-background, which covered the pane edge to edge: the panel
+ * read as an opaque slab under glass. Under glass those structural fills
+ * give way to the pane. Form controls keep theirs so fields stay legible.
+ * (The same trade sub-app windows make for bg-background, below.) */
+html[data-glass-chrome] [data-bottom-panel],
+html[data-glass-chrome] [data-bottom-panel] [role="tabpanel"] :is(.bg-card, .bg-background):not(input, textarea, select, button) {
+  background-color: transparent !important;
 }
 html[data-glass-chrome] [data-glass-surface="overlay"] {
   background-color: color-mix(in oklab, var(--_ng-over) calc(var(--_gc-over) * 100%), transparent) !important;

@@ -369,6 +369,10 @@ export type Preferences = {
    * Ids of tools that are not installed are ignored, and new tools are
    * appended, so the list never has to be migrated. */
   titlebarToolOrder: string[];
+  /** Theme ids the user marked with the heart in the Theme Browser, oldest
+   * first. Ids of themes that no longer exist are kept (a deleted custom
+   * theme re-imported keeps its heart) and skipped when shown. */
+  favoriteThemes: string[];
   /** Set once the first-run pack preset picker has been answered. */
   packsOnboarded: boolean;
   /** Completed Getting Started step ids (src/lib/onboarding.ts). Unknown ids
@@ -479,6 +483,7 @@ const KEY_SYSMON_INTERVAL = "sysmonIntervalMs";
 const KEY_ENABLED_PACKS = "enabledPacks";
 const KEY_AI_ORB = "aiOrbId";
 const KEY_TITLEBAR_TOOL_ORDER = "titlebarToolOrder";
+const KEY_FAVORITE_THEMES = "favoriteThemes";
 const KEY_PACKS_ONBOARDED = "packsOnboarded";
 const KEY_ONBOARDING_COMPLETED = "onboardingCompleted";
 const KEY_ONBOARDING_TOUR_DONE = "onboardingTourDone";
@@ -593,6 +598,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   enabledPacks: [...PACK_IDS],
   aiOrbId: DEFAULT_AI_ORB,
   titlebarToolOrder: [],
+  favoriteThemes: [],
   packsOnboarded: false,
   onboardingCompleted: [],
   onboardingTourDone: false,
@@ -846,6 +852,9 @@ export async function loadPreferences(): Promise<Preferences> {
       ? (get<AiOrbPref>(KEY_AI_ORB) as AiOrbPref)
       : DEFAULT_PREFERENCES.aiOrbId,
     titlebarToolOrder: ((v) => (Array.isArray(v) ? v : []))(get<unknown>(KEY_TITLEBAR_TOOL_ORDER)).filter(
+      (id): id is string => typeof id === "string",
+    ),
+    favoriteThemes: ((v) => (Array.isArray(v) ? v : []))(get<unknown>(KEY_FAVORITE_THEMES)).filter(
       (id): id is string => typeof id === "string",
     ),
     // Filtered to strings only: the ids are matched against the step table at
@@ -1337,6 +1346,10 @@ export async function setTitlebarToolOrder(ids: string[]): Promise<void> {
   await writePref(KEY_TITLEBAR_TOOL_ORDER, ids);
 }
 
+export async function setFavoriteThemes(ids: string[]): Promise<void> {
+  await writePref(KEY_FAVORITE_THEMES, [...new Set(ids)]);
+}
+
 export async function setPacksOnboarded(value: boolean): Promise<void> {
   await writePref(KEY_PACKS_ONBOARDED, value);
 }
@@ -1446,6 +1459,7 @@ export async function onPreferencesChange(
     [KEY_ENABLED_PACKS]: "enabledPacks",
     [KEY_AI_ORB]: "aiOrbId",
     [KEY_TITLEBAR_TOOL_ORDER]: "titlebarToolOrder",
+    [KEY_FAVORITE_THEMES]: "favoriteThemes",
     [KEY_PACKS_ONBOARDED]: "packsOnboarded",
     [KEY_ONBOARDING_COMPLETED]: "onboardingCompleted",
     [KEY_ONBOARDING_TOUR_DONE]: "onboardingTourDone",
