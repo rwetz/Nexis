@@ -4,6 +4,10 @@ All notable changes to Nexis. Format loosely follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Apple Silicon build links again.** v1.34.0 and v1.35.0 shipped without their `aarch64-apple-darwin` DMG: the release build failed to link because ort-sys 2.0.0-rc.15's prebuilt ONNX Runtime references the compiler-rt builtin `___isPlatformVersionAtLeast`, and rustc links Apple targets without clang's runtime library. `src-tauri/build.rs` now passes `-fapple-link-rtlib` on Apple targets, which upstream ort documents as the fix. CI's macOS tests did not catch it because they build in debug, and only the release profile dropped the symbol.
+
 ## [1.35.0] - 2026-12-29
 
 ### Added
