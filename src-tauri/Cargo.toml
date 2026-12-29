@@ -118,6 +118,9 @@ tauri-plugin-dialog = "2"
 # (`bundled-duckdb`); that is most of Epoch's cost to the binary.
 tauri-plugin-epoch = { git = "https://github.com/rwetz/nexis-epoch", rev = "e03b852ede4043b154735b05e3ea28b721b9042e", features = ["bundled-duckdb"] }
 
+# What Nexis apps share on one machine: here, the look Nexis Hub publishes.
+nexis-family = { git = "https://github.com/rwetz/nexis-design", rev = "d3cd6d523efe8117b1bb52615506691b92a6ee28", features = ["tauri"] }
+
 [dev-dependencies]
 # Benchmarks only — never compiled into shipping builds (dev-dependency +
 # the bench target requires the non-default `bench-internals` feature).

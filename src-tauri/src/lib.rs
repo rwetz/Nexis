@@ -167,6 +167,9 @@ pub fn run() {
         // registers; the Epoch window (epoch.html) calls it as
         // `plugin:epoch|…` under capabilities/epoch.json.
         .plugin(tauri_plugin_epoch::init())
+        // The look Nexis Hub shares, left in localStorage for
+        // src/modules/theme/familyLook.ts to apply once.
+        .plugin(nexis_family::shared_look("nexis"))
         .manage(pty::PtyState::default())
         .manage(shell::ShellState::default())
         .manage(secrets::SecretsState::default())

@@ -29,6 +29,7 @@ import {
 import { flushSync } from "react-dom";
 import { IS_LINUX } from "@/lib/platform";
 import { applyTheme, clearTheme } from "./applyTheme";
+import { applyFamilyLook } from "./familyLook";
 
 /**
  * Run a theme-changing state update inside a View Transition so the whole
@@ -165,8 +166,11 @@ export function ThemeProvider({
     if (glassChrome === "off") root.removeAttribute("data-glass-chrome");
     else root.setAttribute("data-glass-chrome", glassChrome);
     // Each glass style is its own opacity; the old opacity slider's value
-    // (`glassTint`) is no longer applied.
-    root.style.setProperty("--glass-user-tint", "0");
+    // (`glassTint`) is no longer applied. The nexis-design glass components
+    // read --glass-user-tint (RULES R6.15): with window glass off there is no
+    // scene to see through, so they go nearly opaque, the same 0.92 the
+    // package uses under reduced transparency.
+    root.style.setProperty("--glass-user-tint", glassChrome === "off" ? "0.92" : "0");
     root.setAttribute("data-glass-window", glassBackdrop);
     return () => {
       root.removeAttribute("data-glass-chrome");
@@ -201,7 +205,7 @@ export function ThemeProvider({
 
   useEffect(() => {
     let alive = true;
-    void loadPreferences().then((p) => {
+    void applyFamilyLook().then(loadPreferences).then((p) => {
       if (!alive) return;
       const id = migrateThemeId(p.themeId);
       setModeState(p.theme);
