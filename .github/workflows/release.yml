@@ -33,7 +33,7 @@ jobs:
           version: "11.10.0"
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version: "22"
           cache: "pnpm"
@@ -111,7 +111,7 @@ jobs:
           echo "Found artifacts: $found"
 
       - name: Create GitHub release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3
         with:
           name: "Nexis ${{ github.ref_name }}"
           generate_release_notes: true
@@ -152,7 +152,7 @@ jobs:
           version: "11.10.0"
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version: "22"
           cache: "pnpm"
@@ -212,7 +212,7 @@ jobs:
       # No size tripwire here — that ceiling is about the Windows exe; a Linux
       # AppImage bundles webkit2gtk and is expected to be much larger.
       - name: Create GitHub release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3
         with:
           name: "Nexis ${{ github.ref_name }}"
           files: |
@@ -250,7 +250,7 @@ jobs:
           version: "11.10.0"
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version: "22"
           cache: "pnpm"
@@ -341,7 +341,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
 
       - name: Create GitHub release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3
         with:
           name: "Nexis ${{ github.ref_name }}"
           fail_on_unmatched_files: true
